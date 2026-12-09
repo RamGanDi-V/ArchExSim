@@ -400,3 +400,33 @@ def test_nearest_aspect_ratio():
     assert nearest_aspect_ratio((1600, 900)) == "16:9"
     assert nearest_aspect_ratio((1000, 1000)) == "1:1"
     assert nearest_aspect_ratio((600, 1500)) == "2:3" or nearest_aspect_ratio((600, 1500)) == "9:16"
+
+
+def test_bundle_with_case_sheets(tmp_path):
+    import zipfile
+
+    from archexsim.poc.case_whatif import cmd_edit
+    from archexsim.poc.share import bundle
+
+    c = tmp_path / "c"
+    c.mkdir()
+    Image.new("RGB", (40, 20), (200, 0, 0)).save(c / "a.png")
+    Image.new("RGB", (30, 20), (0, 200, 0)).save(c / "b.png")
+    probe_cfg = {"images": {"A": {"files": ["a.png"]}, "B": {"files": ["b.png"]}},
+                 "probes": [{"case": "c", "a": "A", "b": "B", "id": "P1", "condition": "x",
+                             "court": "similar"}]}
+    pf = tmp_path / "probe.json"
+    pf.write_text(json.dumps(probe_cfg))
+    cfg = {"probe_file": str(pf),
+           "edits": [{"id": "N", "case": "c", "base": "B", "kind": "null", "aspect": "null",
+                      "target_probes": [], "instruction": "same", "court": "-"}]}
+    wf = tmp_path / "whatif.json"
+    wf.write_text(json.dumps(cfg))
+    cmd_edit(c, cfg, probe_cfg, ["identity"])
+    z = bundle(tmp_path / "root", tmp_path / "data", sheets=False)
+    assert not any(n.startswith("case_sheets/") for n in zipfile.ZipFile(z).namelist())
+    z = bundle(tmp_path / "root", tmp_path / "data", sheets=False, case_dir=c,
+               whatif_config=wf, probe_file=pf)
+    names = zipfile.ZipFile(z).namelist()
+    assert "case_sheets/pair_A__B.jpg" in names
+    assert "case_sheets/whatif_B__identity.jpg" in names

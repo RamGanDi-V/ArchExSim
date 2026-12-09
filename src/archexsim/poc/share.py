@@ -163,7 +163,12 @@ def contact_sheets(data_dir: Path, height: int = 160) -> dict[str, bytes]:
 
 
 # ------------------------------------------------------------------ bundle
-def bundle(root: Path, data_dir: Path, run: Path | None = None, sheets: bool = True) -> Path:
+def bundle(root: Path, data_dir: Path, run: Path | None = None, sheets: bool = True,
+           case_dir: Path | None = None, whatif_config: Path | None = None,
+           probe_file: Path = Path("poc/case_probe.json")) -> Path:
+    """``case_dir`` given = also add small case-law sheets (case_sheets/*.jpg): judgment and
+    news images and what-if edits, downscaled, for internal checking only (§60d). Leave it
+    out for any bundle that may leave the research team."""
     root, data_dir = Path(root), Path(data_dir)
     if run is None and (root / "runs").exists():
         runs = sorted(p for p in (root / "runs").iterdir() if (p / "report.md").exists())
@@ -195,10 +200,23 @@ def bundle(root: Path, data_dir: Path, run: Path | None = None, sheets: bool = T
         if sheets:
             for anchor_id, jpg in contact_sheets(data_dir).items():
                 z.writestr(f"sheets/{anchor_id}.jpg", jpg)
+        n_case = 0
+        if case_dir is not None:
+            from .case_whatif import case_sheets, load_config
+
+            cfg = load_config(whatif_config) if whatif_config else None
+            pcfg = json.loads(Path(probe_file).read_text(encoding="utf-8"))
+            for name, jpg in case_sheets(Path(case_dir), cfg, pcfg).items():
+                z.writestr(f"case_sheets/{name}.jpg", jpg)
+                n_case += 1
         z.writestr("MANIFEST.json", json.dumps(
             {"created": _now(), "commit": _git_head(), "run": run.name if run else None,
-             "note": "No full-size images, no case-law images, no keys. "
-                     "Contact sheets include eval-only (Nano Banana) outputs: internal use."},
+             "case_sheets": n_case,
+             "note": ("No full-size images, no keys. " + (
+                 "case_sheets/ holds downscaled case-law images and their edits: INTERNAL "
+                 "research use only (§60d), never publish. " if n_case else
+                 "No case-law images. ") +
+                 "Contact sheets include eval-only (Nano Banana) outputs: internal use.")},
             indent=1))
     return out
 

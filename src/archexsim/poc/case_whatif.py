@@ -270,6 +270,64 @@ def cmd_qc(case_dir: Path, cfg: dict, probe_cfg: dict, redo: bool = False) -> No
         print(f"[whatif-qc] {it.edit_id}/{it.editor}: {qc_verdict(it.qc, e['aspect'])}")
 
 
+def _row(images: list[tuple[str, Image.Image, str]], height: int) -> Image.Image:
+    """One labelled strip: [(label, image, qc color or '')]."""
+    from PIL import ImageDraw
+
+    ims = [(t, im.resize((max(1, round(im.width * height / im.height)), height)), c)
+           for t, im, c in images]
+    sheet = Image.new("RGB", (sum(i.width + 4 for _, i, _ in ims), height + 30), "white")
+    d, x = ImageDraw.Draw(sheet), 0
+    for t, im, c in ims:
+        sheet.paste(im, (x, 30))
+        if c:
+            d.rectangle((x, 2, x + 10, 12), fill=c)
+        d.text((x + (14 if c else 2), 2), t[:60], fill="black")
+        x += im.width + 4
+    return sheet
+
+
+def case_sheets(case_dir: Path, cfg: dict | None, probe_cfg: dict, height: int = 256,
+                quality: int = 80) -> dict[str, bytes]:
+    """Small JPEG sheets for checking by eye (INTERNAL USE ONLY, never published):
+    one per case pair (A | B, to check crops and figure mapping) and, with ``cfg``, one per
+    edited image (A | B | null edit | each edit, with its QC colour)."""
+    import io
+
+    probes = [p for p in probe_cfg["probes"] if p.get("enabled", True)]
+    pairs = sorted({(p["case"], p["a"], p["b"]) for p in probes})
+    images = _base_images(case_dir, probe_cfg, {k for _, a, b in pairs for k in (a, b)})
+    out = {}
+
+    def jpg(im):
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=quality)
+        return buf.getvalue()
+
+    for case, a, b in pairs:
+        if a in images and b in images:
+            out[f"pair_{a}__{b}"] = jpg(_row([(f"A {a}", images[a], ""),
+                                              (f"B {b}", images[b], "")], height))
+    if cfg is not None:
+        store = WhatIfStore(case_dir)
+        edits = {e["id"]: e for e in cfg["edits"]}
+        items = [i for i in store.all() if i.edit_id in edits]
+        color = {"pass": "green", "fail": "red"}
+        for base in sorted({i.base for i in items}):
+            if base not in images:
+                continue
+            refs = sorted({p["a"] for p in probes if p["b"] == base and p["a"] in images})
+            for ed in sorted({i.editor for i in items if i.base == base}):
+                row = [(f"A {r}", images[r], "") for r in refs] + [(f"B {base}", images[base], "")]
+                mine = sorted((i for i in items if i.base == base and i.editor == ed),
+                              key=lambda i: (edits[i.edit_id]["kind"] != "null", i.edit_id))
+                for i in mine:
+                    v = qc_verdict(i.qc, edits[i.edit_id]["aspect"]) if i.qc else "unchecked"
+                    row.append((f"{i.edit_id} {v}", store.load(i), color.get(v, "gray")))
+                out[f"whatif_{base}__{ed}"] = jpg(_row(row, height))
+    return out
+
+
 def score(methods, case_dir: Path, cfg: dict, probe_cfg: dict,
           include_failed_qc: bool = True) -> pd.DataFrame:
     """One row per (method, edit, editor, probe): score before (A,B) and after (A,B')."""
