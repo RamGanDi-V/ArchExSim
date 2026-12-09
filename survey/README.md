@@ -1,31 +1,64 @@
-# Expert survey (2AFC)
+# Expert survey (2AFC, condition-aware)
 
-Self-hosted survey for condition-aware similarity judgments: reference + A/B +
-condition sentence → "A", "B" or "cannot judge".
+Implements §4.1 of the survey design document: information and consent →
+optional background questions → 2 practice screens → 46 screens per block
+(40 triplets + 3 sentinels + 3 repeats) → thank-you page with completion code.
 
-- Consent page (text from a markdown file, versioned with `consent_version`)
-- Random anonymous participant ID; resume after reload; withdraw (deletes all rows)
-- Least-answered items first, shuffled order, A/B sides randomized per trial
-- Attention-check items (known answer) and repeated items with swapped sides (consistency)
-- No IP, user agent or cookie stored; access logs off; image URLs hide file names and A/B identity
-- SQLite on the server; CSV export via CLI or token-protected endpoint
+Each screen: **[A | reference | B]**, three condition sentences as rows, each
+answered with **A / B / Can't tell**; *Next* only when all rows are answered;
+no back; click to enlarge all three images.
 
-## Run
+> Status: demo. No real data collection is planned at the moment. Before any
+> real use: ethics approval, final consent text, EU hosting, HTTPS.
+
+## Try the demo (one command)
 
 ```bash
 pip install -e '.[survey]'
-cp survey/config.example.json survey/config.json      # edit; put items.jsonl and images/ next to it
-python -m archexsim.survey.serve --config survey/config.json --port 8000
-# export
-python -m archexsim.survey.export --config survey/config.json --out responses.csv
-# or: ARCHEXSIM_SURVEY_ADMIN_TOKEN=... then GET /api/admin/export.csv?token=...
+python -m archexsim.survey.demo          # builds ./survey_demo and serves http://127.0.0.1:8000
 ```
 
-`items.jsonl` format is documented in `src/archexsim/survey/items.py`.
-For hosting (e.g. an LRZ VM), put it behind HTTPS with a reverse proxy whose
-access log does not record IP addresses. Survey images, items and responses are
-git-ignored.
+The demo uses synthetic facade drawings and a short block (8 triplets + 3
+sentinels + 3 repeats). To see results:
+`ARCHEXSIM_SURVEY_ADMIN_PASSWORD=... python -m archexsim.survey.demo` then open
+`/admin/status`, `/admin/judgments.csv`, `/admin/sessions.csv` (user `admin`).
+To start over, delete `survey_demo/responses/` and clear the site's local storage.
 
-Before real participants: replace `consent.example.md` with the approved text,
-and fix the study parameters (items per participant, attention/repeat counts)
-according to the survey design document.
+## Real setup
+
+```
+survey/
+  config.json        (from config.example.json)
+  consent.md         approved information text (version it via consent_version)
+  practice.json      {"items": [... type "practice" ...]}
+  blocks/B1.json ... one file per block (format: src/archexsim/survey/blocks.py)
+  images/            WebP, long side 1024 px, metadata stripped:
+                     python -m archexsim.survey.prepare_images RAW_DIR survey/images
+```
+
+```bash
+python -m archexsim.survey.export --config survey/config.json validate      # check blocks + images
+python -m archexsim.survey.serve  --config survey/config.json --port 8000   # behind an HTTPS proxy
+python -m archexsim.survey.export --config survey/config.json backup --out backups/   # daily (cron)
+python -m archexsim.survey.export --config survey/config.json export --out exports/
+```
+
+## What is stored (and not)
+
+- sessions: random session id, block id/version, seed, consent, consent
+  version, role and experience band (or empty), start/end time rounded to the
+  minute, completed, window-size bucket.
+- judgments: session id, screen order, item id, type, condition id, row
+  position, left/right placement, choice as candidate index (0/1) or
+  `cant_tell`, time on screen.
+- Not stored: IP address (access logs are off), user agent, cookies, names,
+  e-mail, free text. `expected` answers never leave the server; image URLs do
+  not reveal file names or which candidate is which.
+
+Block assignment: the block with the fewest completed sessions first.
+Randomization per session (seeded by the session id, seed stored): screen
+order, left/right placement, row order; repeats at least 15 screens after the
+original with sides swapped.
+
+`sessions.csv` adds quality flags: sentinel screens failed (exclude if > 0),
+screens under 3 s (flag if >= 10), repeat agreement (report only).

@@ -25,3 +25,4 @@ survey/responses/
 *.db
 *.db-wal
 *.db-shm
+survey_demo/

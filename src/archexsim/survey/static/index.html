@@ -8,40 +8,80 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<main id="app">
-  <section id="consent" hidden>
-    <h1 id="title"></h1>
-    <div id="consent-text" class="prose"></div>
-    <form id="profile"></form>
-    <label class="check"><input type="checkbox" id="agree"> I have read the information above and agree to take part.</label>
-    <button id="start" disabled>Start</button>
+<header><span id="brand"></span><span id="progress-label"></span></header>
+<div class="progress"><div id="bar"></div></div>
+<main>
+  <!-- 1. information and consent -->
+  <section id="s-consent" hidden>
+    <article id="consent-text" class="prose"></article>
+    <label class="agree"><input type="checkbox" id="agree"> I have read the information above and agree to take part.</label>
+    <button id="to-background" disabled>Continue</button>
   </section>
 
-  <section id="trial" hidden>
-    <div class="progress"><div id="bar"></div></div>
-    <p id="question" class="question"></p>
-    <div class="grid">
+  <!-- 2. background (optional) -->
+  <section id="s-background" hidden>
+    <h1>About you <span class="muted">(optional)</span></h1>
+    <p class="muted">Both questions are optional. No other personal information is asked.</p>
+    <label for="role">Your role</label>
+    <select id="role"></select>
+    <label for="experience">Years of professional experience</label>
+    <select id="experience"></select>
+    <div class="intro">
+      <h2>How it works</h2>
+      <p>Each screen shows a <strong>reference</strong> facade in the middle and two candidates, <strong>A</strong> and <strong>B</strong>.
+         For each sentence below the images, choose the candidate that is more similar to the reference <em>in that aspect only</em>,
+         or <strong>Can't tell</strong>. Click an image to enlarge all three. You cannot go back.</p>
+      <p>The first <span id="n-practice">2</span> screens are practice and are not counted.</p>
+    </div>
+    <button id="start">Start practice</button>
+  </section>
+
+  <!-- 3/4. trial screen -->
+  <section id="s-trial" hidden>
+    <div id="practice-banner" class="banner" hidden>Practice screen - not counted</div>
+    <div class="triplet" id="triplet">
+      <figure><img id="img-left" alt="Candidate A"><figcaption>A</figcaption></figure>
       <figure class="ref"><img id="img-ref" alt="Reference"><figcaption>Reference</figcaption></figure>
-      <figure><img id="img-left" alt="Image A"><figcaption>A</figcaption></figure>
-      <figure><img id="img-right" alt="Image B"><figcaption>B</figcaption></figure>
+      <figure><img id="img-right" alt="Candidate B"><figcaption>B</figcaption></figure>
     </div>
-    <div class="buttons">
-      <button data-choice="left">A is more similar</button>
-      <button data-choice="cannot_judge" class="secondary">Cannot judge</button>
-      <button data-choice="right">B is more similar</button>
-    </div>
-    <p class="hint">Keys: 1 = A, 2 = B, 0 = cannot judge</p>
+    <p class="row-question" id="row-question"></p>
+    <table class="rows">
+      <thead><tr><th>Aspect</th><th>A</th><th>B</th><th>Can't tell</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="nav"><button id="next" disabled>Next</button></div>
   </section>
 
-  <section id="done" hidden>
-    <h1>Done</h1>
-    <p id="completion"></p>
-    <p>Your anonymous participant ID is <code id="pid"></code>. Keep it if you may want your answers deleted later.</p>
-    <button id="withdraw" class="secondary">Withdraw and delete my answers</button>
-    <p id="withdrawn" hidden>Your answers have been deleted.</p>
+  <!-- practice finished -->
+  <section id="s-interlude" hidden>
+    <h1>Practice finished</h1>
+    <p>The main part starts now. From here on every answer counts.</p>
+    <button id="to-main">Start main part</button>
   </section>
+
+  <!-- 5. end -->
+  <section id="s-done" hidden>
+    <h1>Thank you</h1>
+    <p id="done-message"></p>
+    <p id="code-wrap" hidden>Completion code: <code id="code"></code></p>
+  </section>
+
+  <section id="s-already" hidden>
+    <h1>Already completed</h1>
+    <p>This browser has already completed the survey. Thank you.</p>
+  </section>
+
   <p id="error" class="error" hidden></p>
 </main>
+
+<div id="zoom" class="zoom" hidden>
+  <div class="zoom-grid">
+    <figure><img id="z-left" alt="A enlarged"><figcaption>A</figcaption></figure>
+    <figure class="ref"><img id="z-ref" alt="Reference enlarged"><figcaption>Reference</figcaption></figure>
+    <figure><img id="z-right" alt="B enlarged"><figcaption>B</figcaption></figure>
+  </div>
+  <p class="muted">Click anywhere or press Esc to close</p>
+</div>
 <script src="/static/survey.js"></script>
 </body>
 </html>

@@ -1,91 +1,117 @@
-// 2AFC survey client. Stores only the anonymous participant id in localStorage.
+// Survey client (spec §4.1). The browser keeps only the random session id.
 const $ = (id) => document.getElementById(id);
-const KEY = "archexsim_survey_pid";
-let pid = localStorage.getItem(KEY);
-let current = null;
-let shownAt = 0;
-let busy = false;
+const SID = "archexsim_survey_session", DONE = "archexsim_survey_done";
+let cfg, sid = localStorage.getItem(SID), screen = null, shownAt = 0, sentPractice = false;
 
-function esc(s) { return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function md(text) { // tiny markdown: headings, bold, lists, paragraphs
-  return text.split(/\n{2,}/).map(block => {
-    const b = esc(block.trim()).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    if (/^#{1,3} /.test(b)) { const n = b.match(/^#+/)[0].length; return `<h${n+1}>${b.slice(n+1)}</h${n+1}>`; }
-    if (/^[-*] /m.test(b)) return "<ul>" + b.split("\n").map(l => `<li>${l.replace(/^[-*] /, "")}</li>`).join("") + "</ul>";
-    return `<p>${b.replace(/\n/g, "<br>")}</p>`;
-  }).join("");
+const esc = (s) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function md(text) { // tiny markdown: #/##/### headings, "- " lists, **bold**, paragraphs
+  const out = []; let para = [], list = [];
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  const flush = () => {
+    if (para.length) out.push(`<p>${para.map(inline).join(" ")}</p>`);
+    if (list.length) out.push(`<ul>${list.map(l => `<li>${inline(l)}</li>`).join("")}</ul>`);
+    para = []; list = [];
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(), h = line.match(/^(#{1,3}) (.*)$/);
+    if (!line) { flush(); continue; }
+    if (h) { flush(); out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); continue; }
+    if (line.startsWith("- ")) { if (para.length) flush(); list.push(line.slice(2)); continue; }
+    if (list.length) flush();
+    para.push(line);
+  }
+  flush();
+  return out.join("");
 }
-function show(id) { for (const s of ["consent","trial","done"]) $(s).hidden = s !== id; }
-function fail(msg) { $("error").textContent = msg; $("error").hidden = false; }
+function show(id) { document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== id); window.scrollTo(0, 0); }
+function fail(m) { $("error").textContent = m; $("error").hidden = false; }
 async function api(path, body) {
-  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 }
+function fillSelect(el, options) {
+  el.append(new Option("Prefer not to answer", ""));
+  options.forEach(o => el.append(new Option(o, o)));
+}
+
+// no "back": keep the user on this page
+history.pushState(null, "", location.href);
+window.addEventListener("popstate", () => history.pushState(null, "", location.href));
 
 async function init() {
-  const cfg = await api("/api/config");
-  document.title = cfg.title; $("title").textContent = cfg.title;
+  cfg = await api("/api/config");
+  document.title = cfg.title; $("brand").textContent = cfg.title;
   $("consent-text").innerHTML = md(cfg.consent_markdown);
-  $("completion").textContent = cfg.completion_message;
-  const form = $("profile");
-  for (const q of cfg.profile_questions) {
-    const label = document.createElement("label"); label.textContent = q.label; label.htmlFor = "q_" + q.id;
-    let input;
-    if (q.options) {
-      input = document.createElement("select");
-      input.append(new Option("Please choose", ""));
-      for (const o of q.options) input.append(new Option(o, o));
-    } else { input = document.createElement("input"); }
-    input.id = "q_" + q.id; input.dataset.qid = q.id; input.dataset.required = q.required ? "1" : "";
-    form.append(label, input);
-  }
-  const ready = () => $("start").disabled = !$("agree").checked ||
-    [...form.querySelectorAll("[data-qid]")].some(el => el.dataset.required && !el.value);
-  form.addEventListener("input", ready); $("agree").addEventListener("change", ready);
-  $("start").onclick = start;
-
-  if (pid) { try { return await next(); } catch { localStorage.removeItem(KEY); pid = null; } }
-  show("consent");
+  $("row-question").textContent = cfg.row_question;
+  $("n-practice").textContent = cfg.n_practice;
+  fillSelect($("role"), cfg.roles); fillSelect($("experience"), cfg.experience_bands);
+  if (!cfg.n_practice) $("start").textContent = "Start";
+  if (localStorage.getItem(DONE)) return show("s-already");
+  if (sid) { try { return await loadScreen(); } catch { localStorage.removeItem(SID); sid = null; } }
+  show("s-consent");
 }
 
-async function start() {
-  const profile = {};
-  for (const el of $("profile").querySelectorAll("[data-qid]")) profile[el.dataset.qid] = el.value;
+$("agree").onchange = () => $("to-background").disabled = !$("agree").checked;
+$("to-background").onclick = () => show("s-background");
+$("start").onclick = async () => {
   try {
-    const r = await api("/api/start", {consent: true, profile});
-    pid = r.pid; localStorage.setItem(KEY, pid);
-    await next();
+    const r = await api("/api/start", {consent: true, role: $("role").value || null,
+      experience: $("experience").value || null, viewport_width: window.innerWidth});
+    sid = r.session_id; localStorage.setItem(SID, sid);
+    await loadScreen();
   } catch (e) { fail(e.message); }
-}
-
-async function next() {
-  const t = await api(`/api/next/${encodeURIComponent(pid)}`);
-  if (t.done) { $("pid").textContent = pid; show("done"); return; }
-  current = t;
-  $("question").textContent = t.question;
-  $("bar").style.width = `${100 * t.position / t.total}%`;
-  const imgs = [["img-ref", t.reference], ["img-left", t.left], ["img-right", t.right]];
-  await Promise.all(imgs.map(([id, src]) => new Promise(res => { const el = $(id); el.onload = el.onerror = res; el.src = src; })));
-  show("trial"); shownAt = performance.now(); busy = false;
-}
-
-async function choose(choice) {
-  if (busy || !current) return; busy = true;
-  try {
-    await api("/api/answer", {pid, position: current.position, choice, rt_ms: Math.round(performance.now() - shownAt)});
-    await next();
-  } catch (e) { busy = false; fail(e.message); }
-}
-
-document.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => choose(b.dataset.choice));
-document.addEventListener("keydown", e => {
-  if ($("trial").hidden) return;
-  const m = {"1":"left", "2":"right", "0":"cannot_judge"}[e.key]; if (m) choose(m);
-});
-$("withdraw").onclick = async () => {
-  if (!pid) return;
-  await api("/api/withdraw", {pid}); localStorage.removeItem(KEY);
-  $("withdraw").hidden = true; $("withdrawn").hidden = false;
 };
+$("to-main").onclick = () => { sentPractice = true; loadScreen(); };
+
+async function loadScreen() {
+  const s = await api(`/api/screen/${encodeURIComponent(sid)}`);
+  if (s.done) {
+    localStorage.setItem(DONE, "1"); localStorage.removeItem(SID);
+    $("done-message").textContent = s.completion_message;
+    if (s.completion_code) { $("code").textContent = s.completion_code; $("code-wrap").hidden = false; }
+    $("bar").style.width = "100%"; $("progress-label").textContent = "";
+    return show("s-done");
+  }
+  if (!s.is_practice && s.idx === s.n_practice && s.n_practice > 0 && !sentPractice) {
+    sentPractice = true; $("progress-label").textContent = ""; return show("s-interlude");
+  }
+  screen = s;
+  $("practice-banner").hidden = !s.is_practice;
+  $("progress-label").textContent = s.is_practice ? `Practice ${s.idx + 1} / ${s.n_practice}` : `${s.progress.current} / ${s.progress.of}`;
+  $("bar").style.width = s.is_practice ? "0" : `${100 * (s.progress.current - 1) / s.progress.of}%`;
+  const tbody = $("rows"); tbody.innerHTML = "";
+  for (const r of s.rows) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="text">${esc(r.text)}</td>` + ["left", "right", "cant_tell"].map(v =>
+      `<td><label class="${v === "cant_tell" ? "cant" : ""}"><input type="radio" name="${r.cond_id}" value="${v}"><span>${{left: "A", right: "B", cant_tell: "Can't tell"}[v]}</span></label></td>`).join("");
+    tr.addEventListener("change", () => { tr.classList.add("answered"); checkNext(); });
+    tbody.append(tr);
+  }
+  $("next").disabled = true;
+  const imgs = [["img-left", s.images.left], ["img-ref", s.images.ref], ["img-right", s.images.right]];
+  await Promise.all(imgs.map(([id, src]) => new Promise(res => { const el = $(id); el.onload = el.onerror = res; el.src = src; })));
+  ["left", "ref", "right"].forEach(k => $("z-" + k).src = s.images[k]);
+  show("s-trial"); shownAt = performance.now();
+}
+
+function checkNext() {
+  $("next").disabled = screen.rows.some(r => !document.querySelector(`input[name="${CSS.escape(r.cond_id)}"]:checked`));
+}
+
+$("next").onclick = async () => {
+  $("next").disabled = true;
+  const choices = {};
+  for (const r of screen.rows) choices[r.cond_id] = document.querySelector(`input[name="${CSS.escape(r.cond_id)}"]:checked`).value;
+  try {
+    await api("/api/answer", {session_id: sid, idx: screen.idx, choices, dwell_ms: Math.round(performance.now() - shownAt)});
+    await loadScreen();
+  } catch (e) { fail(e.message); }
+};
+
+// enlarge: all three images side by side
+$("triplet").onclick = () => { $("zoom").hidden = false; };
+$("zoom").onclick = () => { $("zoom").hidden = true; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("zoom").hidden = true; });
+
 init().catch(e => fail(e.message));
