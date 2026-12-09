@@ -17,3 +17,11 @@ venv/
 .pytest_cache/
 .ipynb_checkpoints/
 .gradio/
+# survey runtime data (never commit responses or images)
+survey/config.json
+survey/items.jsonl
+survey/images/
+survey/responses/
+*.db
+*.db-wal
+*.db-shm

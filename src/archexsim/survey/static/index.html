@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Survey</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main id="app">
+  <section id="consent" hidden>
+    <h1 id="title"></h1>
+    <div id="consent-text" class="prose"></div>
+    <form id="profile"></form>
+    <label class="check"><input type="checkbox" id="agree"> I have read the information above and agree to take part.</label>
+    <button id="start" disabled>Start</button>
+  </section>
+
+  <section id="trial" hidden>
+    <div class="progress"><div id="bar"></div></div>
+    <p id="question" class="question"></p>
+    <div class="grid">
+      <figure class="ref"><img id="img-ref" alt="Reference"><figcaption>Reference</figcaption></figure>
+      <figure><img id="img-left" alt="Image A"><figcaption>A</figcaption></figure>
+      <figure><img id="img-right" alt="Image B"><figcaption>B</figcaption></figure>
+    </div>
+    <div class="buttons">
+      <button data-choice="left">A is more similar</button>
+      <button data-choice="cannot_judge" class="secondary">Cannot judge</button>
+      <button data-choice="right">B is more similar</button>
+    </div>
+    <p class="hint">Keys: 1 = A, 2 = B, 0 = cannot judge</p>
+  </section>
+
+  <section id="done" hidden>
+    <h1>Done</h1>
+    <p id="completion"></p>
+    <p>Your anonymous participant ID is <code id="pid"></code>. Keep it if you may want your answers deleted later.</p>
+    <button id="withdraw" class="secondary">Withdraw and delete my answers</button>
+    <p id="withdrawn" hidden>Your answers have been deleted.</p>
+  </section>
+  <p id="error" class="error" hidden></p>
+</main>
+<script src="/static/survey.js"></script>
+</body>
+</html>

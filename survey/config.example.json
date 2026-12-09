@@ -1,0 +1,21 @@
+{
+  "title": "Facade similarity study",
+  "items_path": "items.jsonl",
+  "images_dir": "images",
+  "db_path": "responses/survey.db",
+  "consent_version": "draft-0",
+  "consent_file": "consent.example.md",
+  "question_template": "Which image, A or B, is more similar to the reference with respect to: {condition}?",
+  "n_main_per_participant": 40,
+  "attention_every": 10,
+  "n_repeats": 2,
+  "profile_questions": [
+    {"id": "background", "label": "Professional background", "required": true,
+     "options": ["Architect (licensed)", "Architecture researcher / lecturer", "Architecture student",
+                 "Legal professional (IP / copyright)", "Other"]},
+    {"id": "experience", "label": "Years of experience in that field", "required": true,
+     "options": ["< 2", "2-5", "6-10", "> 10"]}
+  ],
+  "completion_message": "Thank you for taking part.",
+  "seed_salt": "change-me"
+}
