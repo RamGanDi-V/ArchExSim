@@ -235,3 +235,33 @@ def test_share_bundle_and_logs(tmp_path):
     assert "sheets/a0.jpg" in names and "data/specs.jsonl" in names
     assert not any(n.endswith(".png") for n in names)
     assert redact("Bearer abcdefghijklmnopqrstuvwxyz123") == "[REDACTED]"
+
+
+def test_features_handles_tensor_and_model_output():
+    from types import SimpleNamespace
+
+    from archexsim.poc.embedders import _features
+
+    class T:  # minimal tensor stand-in
+        def __init__(self, a):
+            self.a = np.asarray(a, dtype=float)
+            self.shape = self.a.shape
+
+        def float(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.a
+
+    model = SimpleNamespace(config=SimpleNamespace(projection_dim=2),
+                            visual_projection=lambda t: T(t.a[:, :2] * 10))
+    assert _features(T([[1.0, 2.0]]), model, "visual_projection").tolist() == [[1.0, 2.0]]
+    out = SimpleNamespace(pooler_output=T([[1.0, 2.0, 3.0]]))  # v5 output, not yet projected
+    assert _features(out, model, "visual_projection").tolist() == [[10.0, 20.0]]
+    out = SimpleNamespace(pooler_output=T([[4.0, 5.0]]))  # v5 output, already projected
+    assert _features(out, model, "visual_projection").tolist() == [[4.0, 5.0]]
+    siglip = SimpleNamespace(config=SimpleNamespace())
+    assert _features(out, siglip, "visual_projection").tolist() == [[4.0, 5.0]]

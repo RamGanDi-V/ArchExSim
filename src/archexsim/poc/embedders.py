@@ -54,6 +54,17 @@ def _batches(xs: list, n: int) -> Iterable[list]:
         yield xs[i:i + n]
 
 
+def _features(out, model, projection: str) -> np.ndarray:
+    """``get_*_features`` returns a tensor in transformers 4.x and a ``BaseModelOutputWithPooling``
+    in 5.x. Take the pooled output and, for CLIP-style models, make sure it is projected."""
+    t = out if hasattr(out, "float") else out.pooler_output
+    proj_dim = getattr(model.config, "projection_dim", None)
+    proj = getattr(model, projection, None)
+    if proj_dim and proj is not None and t.shape[-1] != proj_dim:
+        t = proj(t)
+    return t.float().cpu().numpy()
+
+
 class Method(ABC):
     name: str = "base"
     uses_condition: bool = False
@@ -117,7 +128,7 @@ class _ImageText(Method):
         model, proc = self._load()
         with torch.no_grad():
             px = proc(images=[i.convert("RGB") for i in imgs], return_tensors="pt").to(_device())
-            return model.get_image_features(**px).float().cpu().numpy()
+            return _features(model.get_image_features(**px), model, "visual_projection")
 
     def _text_feats(self, texts: list[str]) -> np.ndarray:
         import torch
@@ -125,7 +136,7 @@ class _ImageText(Method):
         model, proc = self._load()
         with torch.no_grad():
             tx = proc(text=texts, return_tensors="pt", truncation=True, **self.text_kwargs)
-            return model.get_text_features(**tx.to(_device())).float().cpu().numpy()
+            return _features(model.get_text_features(**tx.to(_device())), model, "text_projection")
 
     def prepare(self, needed):
         ids = sorted({i for i, _ in needed} - set(self.img))
@@ -248,7 +259,7 @@ class Dior(_PerCondition):
             proc = AutoProcessor.from_pretrained(self.model_id)
             proc.tokenizer.padding_side = "left"  # last position = last real token
             model = AutoModelForImageTextToText.from_pretrained(
-                self.model_id, torch_dtype=torch.bfloat16, device_map=_device()).eval()
+                self.model_id, dtype=torch.bfloat16, device_map=_device()).eval()
             self._m = (model, proc)
         return self._m
 

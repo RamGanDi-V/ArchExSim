@@ -13,6 +13,15 @@ from .base import ScoreResult, Scorer
 DEFAULT = "openai/clip-vit-base-patch32"
 
 
+def _as_tensor(out, model, projection):
+    """Tensor in transformers 4.x, BaseModelOutputWithPooling in 5.x (see poc.embedders)."""
+    t = out if hasattr(out, "norm") else out.pooler_output
+    proj_dim = getattr(model.config, "projection_dim", None)
+    if proj_dim and t.shape[-1] != proj_dim:
+        t = getattr(model, projection)(t)
+    return t
+
+
 class ClipScorer(Scorer):
     name = "clip"
     license_note = "CLIP weights MIT"
@@ -38,12 +47,12 @@ class ClipScorer(Scorer):
         model, proc = self._load()
         with torch.no_grad():
             px = proc(images=[a.convert("RGB"), b.convert("RGB")], return_tensors="pt").to(device())
-            img = model.get_image_features(**px)
+            img = _as_tensor(model.get_image_features(**px), model, "visual_projection")
             img = img / img.norm(dim=-1, keepdim=True)
             details = {"model": self.model_id}
             if condition:
                 tx = proc(text=[condition], return_tensors="pt", padding=True, truncation=True).to(device())
-                t = model.get_text_features(**tx)
+                t = _as_tensor(model.get_text_features(**tx), model, "text_projection")
                 t = t / t.norm(dim=-1, keepdim=True)
                 ta, tb = (img @ t.T).squeeze(-1).tolist()
                 details |= {"text_match_a": ta, "text_match_b": tb, "text_match_gap": abs(ta - tb)}
