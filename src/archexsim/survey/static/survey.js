@@ -1,7 +1,12 @@
 // Survey client (spec §4.1). The browser keeps only the random session id.
 const $ = (id) => document.getElementById(id);
 const SID = "archexsim_survey_session", DONE = "archexsim_survey_done";
-let cfg, sid = localStorage.getItem(SID), screen = null, shownAt = 0, sentPractice = false;
+const LS = {  // localStorage may be unavailable (privacy mode, sandboxed frames)
+  get: (k) => { try { return LS.get(k); } catch { return null; } },
+  set: (k, v) => { try { LS.set(k, v); } catch {} },
+  del: (k) => { try { LS.del(k); } catch {} },
+};
+let cfg, sid = LS.get(SID), screen = null, shownAt = 0, sentPractice = false;
 
 const esc = (s) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function md(text) { // tiny markdown: #/##/### headings, "- " lists, **bold**, paragraphs
@@ -26,6 +31,7 @@ function md(text) { // tiny markdown: #/##/### headings, "- " lists, **bold**, p
 function show(id) { document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== id); window.scrollTo(0, 0); }
 function fail(m) { $("error").textContent = m; $("error").hidden = false; }
 async function api(path, body) {
+  if (window.LOCAL_API) return window.LOCAL_API(path, body);  // offline demo page (static_demo.py)
   const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
@@ -36,8 +42,10 @@ function fillSelect(el, options) {
 }
 
 // no "back": keep the user on this page
-history.pushState(null, "", location.href);
-window.addEventListener("popstate", () => history.pushState(null, "", location.href));
+try {
+  history.pushState(null, "", location.href);
+  window.addEventListener("popstate", () => { try { history.pushState(null, "", location.href); } catch {} });
+} catch {}
 
 async function init() {
   cfg = await api("/api/config");
@@ -47,8 +55,8 @@ async function init() {
   $("n-practice").textContent = cfg.n_practice;
   fillSelect($("role"), cfg.roles); fillSelect($("experience"), cfg.experience_bands);
   if (!cfg.n_practice) $("start").textContent = "Start";
-  if (localStorage.getItem(DONE)) return show("s-already");
-  if (sid) { try { return await loadScreen(); } catch { localStorage.removeItem(SID); sid = null; } }
+  if (LS.get(DONE)) return show("s-already");
+  if (sid) { try { return await loadScreen(); } catch { LS.del(SID); sid = null; } }
   show("s-consent");
 }
 
@@ -58,7 +66,7 @@ $("start").onclick = async () => {
   try {
     const r = await api("/api/start", {consent: true, role: $("role").value || null,
       experience: $("experience").value || null, viewport_width: window.innerWidth});
-    sid = r.session_id; localStorage.setItem(SID, sid);
+    sid = r.session_id; LS.set(SID, sid);
     await loadScreen();
   } catch (e) { fail(e.message); }
 };
@@ -67,9 +75,10 @@ $("to-main").onclick = () => { sentPractice = true; loadScreen(); };
 async function loadScreen() {
   const s = await api(`/api/screen/${encodeURIComponent(sid)}`);
   if (s.done) {
-    localStorage.setItem(DONE, "1"); localStorage.removeItem(SID);
+    LS.set(DONE, "1"); LS.del(SID);
     $("done-message").textContent = s.completion_message;
     if (s.completion_code) { $("code").textContent = s.completion_code; $("code-wrap").hidden = false; }
+    if (s.demo_summary) { $("demo-summary").textContent = s.demo_summary; $("demo-summary").hidden = false; }
     $("bar").style.width = "100%"; $("progress-label").textContent = "";
     return show("s-done");
   }

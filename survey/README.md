@@ -24,6 +24,12 @@ sentinels + 3 repeats). To see results:
 `/admin/status`, `/admin/judgments.csv`, `/admin/sessions.csv` (user `admin`).
 To start over, delete `survey_demo/responses/` and clear the site's local storage.
 
+### Offline single-file demo (shareable)
+
+`docs/survey_demo.html` is the same demo as one HTML file with the images
+embedded: no server, nothing is sent, answers are forgotten when the page is
+closed. Rebuild it with `python -m archexsim.survey.static_demo --out docs/survey_demo.html`.
+
 ## Real setup
 
 ```
