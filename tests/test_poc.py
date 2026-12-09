@@ -1,0 +1,207 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from PIL import Image
+
+from archexsim.anchors import Anchor, AnchorStore
+from archexsim.poc import LEVELS, POC_ASPECTS
+from archexsim.poc.build import ItemStore, cmd_edit, cmd_qc, poc_paths, qc_verdict, stable_seed
+from archexsim.poc.commons import normalize_license
+from archexsim.poc.embedders import ALL_METHODS, Method, build_methods
+from archexsim.poc.evaluate import comparisons, level_gap, summarize
+from archexsim.poc.run import case_probe, collect, plan, report, score_all
+from archexsim.poc.spec import EditSpec, SpecStore, parse_specs
+
+
+def _answer():
+    specs = []
+    for k in POC_ASPECTS:
+        specs.append({"aspect": k, "target": "windows", "instruction": f"change {k}",
+                      "conditions": {"L0": "the windows",
+                                     "L1": "windows in rows",
+                                     "L2": "tall windows in evenly spaced rows",
+                                     "L3": "five tall windows in each of four evenly spaced rows"},
+                      "feasible": True})
+    return "Here: " + json.dumps({"facade_viewpoint": "frontal", "specs": specs})
+
+
+def test_parse_specs_and_review(tmp_path):
+    specs = parse_specs(_answer(), "a1", "test-model")
+    assert [s.aspect for s in specs] == list(POC_ASPECTS)
+    assert all(not s.problems() for s in specs)
+    assert specs[0].full_instruction().startswith("change position")
+    assert "Keep everything else identical" in specs[0].full_instruction()
+    store = SpecStore(tmp_path / "specs.jsonl")
+    store.append(specs)
+    s = store.review("a1__count", "yk", conditions={"L3": "six windows per floor on four floors"})
+    assert s.edited_fields == ["conditions.L3"] and s.reviewed_by == "yk"
+    assert store.all()["a1__count"].conditions["L3"].startswith("six")
+
+
+def test_spec_problems_flags_judging_words():
+    s = EditSpec("a", "shape", "t", "do", {"L0": "x", "L1": "a protected arrangement",
+                                          "L2": "y y", "L3": "z"})
+    p = s.problems()
+    assert any("judging word" in x for x in p) and any("L3 is not longer" in x for x in p)
+
+
+def test_parse_specs_missing_aspect():
+    with pytest.raises(ValueError):
+        parse_specs('{"specs": []}', "a", "m")
+
+
+@pytest.mark.parametrize("raw,ok", [("CC BY 4.0", "CC BY 4.0"), ("CC BY-SA 4.0", None),
+                                    ("CC0", "CC0"), ("Public domain", "PD"),
+                                    ("CC BY-NC 2.0", None), ("", None), ("CC-BY-2.0", "CC BY 2.0")])
+def test_normalize_license(raw, ok):
+    assert normalize_license(raw) == ok
+
+
+def _scores(oracle: bool, anchors=("a1", "a2", "a3")):
+    """Synthetic scores. Oracle: low only when condition aspect == edited aspect."""
+    rows = []
+    rng = np.random.default_rng(0)
+    for an in anchors:
+        mag = {k: rng.uniform(0.3, 0.9) for k in POC_ASPECTS}  # edit magnitude
+        for lv in LEVELS:
+            for k in POC_ASPECTS:
+                for other in [*POC_ASPECTS, "null"]:
+                    if oracle:
+                        s = 0.2 if other == k else 0.9
+                    else:
+                        s = 1.0 if other == "null" else 1 - mag[other]
+                    rows.append(dict(method="m", editor="e", level=lv, anchor_id=an,
+                                     cond_aspect=k, other=other, score=s))
+    return pd.DataFrame(rows)
+
+
+def test_metrics_oracle_and_condition_blind():
+    comp = comparisons(_scores(True))
+    summ = summarize(comp, n_boot=200)
+    assert (summ["mean"] == 1.0).all()
+    blind = summarize(comparisons(_scores(False)), n_boot=200)
+    cs = blind[blind.metric == "condition_swap"]["mean"]
+    assert np.allclose(cs, 0.5)
+    ns = blind[blind.metric == "null_check"]["mean"]
+    assert np.allclose(ns, 1.0)
+    gap = level_gap(comparisons(_scores(True)), n_boot=100)
+    assert np.allclose(gap["L3_minus_L1"], 0.0)
+
+
+def test_metrics_respect_qc():
+    sc = _scores(True, anchors=("a1",))
+    passed = {("a1", "e", k) for k in ("position", "size")}
+    comp = comparisons(sc, passed)
+    assert set(comp.aspect) == {"position", "size"}
+    assert "null_check" not in set(comp.metric)
+
+
+class PixelMethod(Method):
+    """Fake conditional method: compares mean color, scaled by condition length."""
+
+    name = "pixel"
+    uses_condition = True
+
+    def prepare(self, needed):
+        self.mean = {i: np.asarray(self.images[i], dtype=float).mean() for i, _ in needed}
+
+    def sim(self, a, b, cond):
+        return -abs(self.mean[a] - self.mean[b]) * (1 + len(self.conds.get(cond, "")) / 100)
+
+
+def _setup_data(tmp_path, n_anchor=2):
+    astore = AnchorStore(tmp_path)
+    for i in range(n_anchor):
+        astore.add(Image.new("RGB", (32, 24), (40 * i, 80, 120)),
+                   Anchor(id=f"a{i}", path="", license="CC BY 4.0", source_url="u"))
+    specs_path, _ = poc_paths(tmp_path)
+    store = SpecStore(specs_path)
+    for i in range(n_anchor):
+        specs = parse_specs(_answer(), f"a{i}", "test-model")
+        for s in specs:
+            s.reviewed_by = "test"
+        store.append(specs)
+
+
+def test_build_and_run_end_to_end(tmp_path):
+    _setup_data(tmp_path)
+    cmd_edit(tmp_path, ["identity"])
+    cmd_edit(tmp_path, ["identity"])  # second run skips finished items
+    _, items_path = poc_paths(tmp_path)
+    items = ItemStore(items_path).all()
+    assert len(items) == 2 * (len(POC_ASPECTS) + 1)
+    assert len(items_path.read_text().splitlines()) == len(items)
+    assert items[0].seed == stable_seed(items[0].anchor_id, items[0].aspect, "identity")
+
+    specs, items, images, qc, passed = collect(tmp_path, include_unchecked=True)
+    assert set(qc.verdict) == {"unchecked"} and len(passed) == len(items)
+    conds, todo = plan(specs, items, list(LEVELS))
+    assert len(conds) == 2 * 5 * 4 and len(todo) == 2 * 4 * 5 * 6
+    scores = score_all([PixelMethod()], images, conds, todo)
+    comp = comparisons(scores, passed)
+    summ = summarize(comp, n_boot=50)
+    assert set(summ.metric) == {"aspect_sensitivity", "condition_swap", "null_check"}
+    text = report(tmp_path, qc, summ, level_gap(comp, n_boot=50),
+                  summarize(comp, by=("method", "level", "metric", "aspect"), n_boot=50), None)
+    assert "condition_swap" in text and "| method |" in text
+
+
+def test_unreviewed_specs_are_skipped(tmp_path):
+    astore = AnchorStore(tmp_path)
+    astore.add(Image.new("RGB", (16, 16)), Anchor(id="a0", path="", license="CC0"))
+    SpecStore(poc_paths(tmp_path)[0]).append(parse_specs(_answer(), "a0", "m"))
+    cmd_edit(tmp_path, ["identity"])
+    items = ItemStore(poc_paths(tmp_path)[1]).all()
+    assert [i.aspect for i in items] == ["null"]
+
+
+def test_qc_verdict_rules():
+    ok = {"requested_change_done": True, "other_changes_severity": 1, "image_quality_ok": True}
+    assert qc_verdict({"judges": {"m1": ok, "m2": ok}}, "count") == "pass"
+    bad = dict(ok, other_changes_severity=3)
+    assert qc_verdict({"judges": {"m1": ok, "m2": bad}}, "count") == "fail"
+    assert qc_verdict({"judges": {"m1": bad}}, "null") == "pass"  # severity ignored for null
+    assert qc_verdict({"judges": "ARCHEXSIM_QC_JUDGES not set"}, "count") == "unchecked"
+    assert qc_verdict({"judges": {"m1": {"error": "x"}}}, "count") == "unchecked"
+
+
+def test_qc_without_judges_or_lpips(tmp_path, monkeypatch):
+    monkeypatch.delenv("ARCHEXSIM_QC_JUDGES", raising=False)
+    _setup_data(tmp_path, n_anchor=1)
+    cmd_edit(tmp_path, ["identity"])
+    cmd_qc(tmp_path)  # LPIPS may be missing here; must not crash
+    _, _, _, qc, _ = collect(tmp_path, include_unchecked=False)
+    assert len(qc) == len(POC_ASPECTS) + 1
+
+
+def test_case_probe_with_fake_images(tmp_path):
+    (tmp_path / "c").mkdir()
+    for n in ("x1", "x2", "y"):
+        Image.new("RGB", (20, 10), (len(n) * 50, 0, 0)).save(tmp_path / "c" / f"{n}.png")
+    cfg = {"images": {"A": {"files": ["x1.png", "x2.png"]}, "B": {"files": ["y.png"]}},
+           "probes": [{"case": "c", "a": "A", "b": "B", "id": "P1", "condition": "short",
+                       "court": "similar"},
+                      {"case": "c", "a": "A", "b": "B", "id": "P2",
+                       "condition": "a much longer condition sentence", "court": "different"}]}
+    f = tmp_path / "probe.json"
+    f.write_text(json.dumps(cfg))
+    df = case_probe([PixelMethod()], tmp_path / "c", f)
+    assert list(df.rank_in_pair) == [1.0, 2.0]
+
+
+def test_repo_case_probe_file_is_valid():
+    cfg = json.loads(open("poc/case_probe.json", encoding="utf-8").read())
+    for p in cfg["probes"]:
+        assert p["a"] in cfg["images"] and p["b"] in cfg["images"]
+        assert p["court"] in {"similar", "different", "not_decided",
+                              "filtered_before_comparison", "unknown"}
+
+
+def test_build_methods_names():
+    ms = build_methods(ALL_METHODS)  # constructs only; no weights are loaded
+    assert [m.name for m in ms] == ALL_METHODS
+    assert [m.uses_condition for m in ms] == [False, True, False, True, False, True, True, False]
+    with pytest.raises(KeyError):
+        build_methods(["nope"])

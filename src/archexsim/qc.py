@@ -33,9 +33,12 @@ Answer only with JSON:
 {{"requested_change_done": true/false,
   "other_changes": ["short description", ...],
   "other_changes_severity": 0-3,
+  "changed_aspects": ["position"|"size"|"count"|"shape"|"roof"|"material"|"lighting"|"viewpoint", ...],
   "image_quality_ok": true/false,
   "comment": "one sentence"}}
-For a null edit, requested_change_done means "the image is unchanged"."""
+For a null edit, requested_change_done means "the image is unchanged".
+changed_aspects lists every facade aspect that differs between the images, including the
+requested one (empty list if nothing changed)."""
 
 
 def judge_models() -> list[str]:

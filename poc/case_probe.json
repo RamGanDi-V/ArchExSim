@@ -1,0 +1,45 @@
+{
+  "_about": [
+    "Qualitative probe with images from court cases (not for tuning, not for publication).",
+    "Images are NOT in this repo: they come from judgment/complaint PDFs and stay in a private",
+    "folder (internal research use only). Paths are relative to --case-dir.",
+    "None of these cases is in the 8 held-out validation cases (checked 2026-12-09 against",
+    "sheet 8_검증용_보류 of ArchSim_판례_외관서술_총망라.xlsx).",
+    "Image-to-work mapping marked confirmed=false was inferred from the pictures only and must",
+    "be checked against the figure captions in the PDFs before results are read.",
+    "court: similar | different | not_decided | filtered_before_comparison | unknown.",
+    "Condition texts are quoted or condensed from the judgment (ids refer to the xlsx)."
+  ],
+  "images": {
+    "shine_99":       {"files": ["US_Shine_v_Childs_2005/img-016-082.png"], "work": "Shine '99 (plaintiff, scale model)", "confirmed": false},
+    "olympic_tower":  {"files": ["US_Shine_v_Childs_2005/img-017-087.png"], "work": "Olympic Tower (plaintiff, exterior model)", "confirmed": false},
+    "freedom_2003":   {"files": ["US_Shine_v_Childs_2005/img-018-089.png"], "work": "Freedom Tower 2003 design (defendant)", "confirmed": false},
+    "humphreys_pl":   {"files": ["US_Humphreys_v_Lessard_2015/img-026-004.png"], "work": "plaintiff building (photo)", "confirmed": false},
+    "humphreys_df":   {"files": ["US_Humphreys_v_Lessard_2015/img-026-006.png"], "work": "defendant building (rendering)", "confirmed": false},
+    "park_model":     {"files": ["US_Park_v_SOM_2017_소장/img-003-003.png", "US_Park_v_SOM_2017_소장/img-003-004.png", "US_Park_v_SOM_2017_소장/img-003-005.png", "US_Park_v_SOM_2017_소장/img-003-006.png", "US_Park_v_SOM_2017_소장/img-003-007.png"], "stack": "vertical", "work": "plaintiff tower model (complaint figure, 5 slices)", "confirmed": false},
+    "park_owtc":      {"files": ["US_Park_v_SOM_2017_소장/img-003-008.png"], "work": "One World Trade Center (defendant, photo)", "confirmed": false}
+  },
+  "probes": [
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C28",
+     "condition": "an undulating diamond-shaped pattern covering the facade", "court": "similar"},
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "E059",
+     "condition": "a twisting tower shape", "court": "similar"},
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C25",
+     "condition": "the tower twists on all four sides", "court": "different"},
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C26",
+     "condition": "the tower twists counterclockwise", "court": "different"},
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "shine_99", "b": "freedom_2003", "id": "C29",
+     "condition": "four graded setbacks on one side that narrow as the tower rises", "court": "different"},
+    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "shine_99", "b": "freedom_2003", "id": "C24",
+     "condition": "two straight parallel sides and two twisting sides", "court": "not_decided"},
+    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E086",
+     "condition": "the overall shape, size and exterior appearance of the building", "court": "different"},
+    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E083",
+     "condition": "alternating vertical elements on the facade", "court": "filtered_before_comparison"},
+    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E085",
+     "condition": "the cornice at the roof line", "court": "filtered_before_comparison"},
+    {"case": "Park v. SOM (complaint, S.D.N.Y. 2017)", "a": "park_model", "b": "park_owtc", "id": "TODO",
+     "condition": "the overall tower silhouette", "court": "unknown",
+     "note": "placeholder: replace with the features the complaint alleges; court outcome not yet in our corpus"}
+  ]
+}

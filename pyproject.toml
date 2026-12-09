@@ -22,7 +22,10 @@ dependencies = [
 scorers = ["torch>=2.2", "torchvision", "transformers>=4.45", "lpips>=0.1.4"]
 # Open-weight editor on GPU (FLUX.2 klein 4B, Apache-2.0). Needs a recent diffusers.
 flux = ["torch>=2.2", "diffusers>=0.36", "transformers>=4.45", "accelerate", "sentencepiece"]
-dev = ["pytest>=8"]
+# Mini PoC baselines (SigLIP 2 and Qwen3-VL need a recent transformers)
+poc = ["pandas>=2.2", "transformers>=4.57", "accelerate>=1.0", "huggingface_hub>=0.30",
+       "qwen-vl-utils>=0.0.14", "torchvision"]
+dev = ["pytest>=8", "pandas>=2.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
