@@ -186,6 +186,168 @@
    "instruction": "Return the same image without any change.",
    "court": "(null edit)",
    "note": ""
+  },
+  {
+   "id": "T-R1",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F3"
+   ],
+   "expect": "down",
+   "instruction": "Finish the end of the projecting floor slab with a square 90-degree end instead of the 45-degree angled end.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (45도 마감)"
+  },
+  {
+   "id": "T-R2",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "size",
+   "target_probes": [
+    "F2"
+   ],
+   "expect": "down",
+   "instruction": "Extend the projecting slab so that it runs across the full width of the building instead of stopping partway.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (3분의 2까지만 돌출)"
+  },
+  {
+   "id": "T-R3",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F5"
+   ],
+   "expect": "down",
+   "instruction": "Change the board-marked exposed-concrete walls to smooth white plaster render.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (송판무늬 노출콘크리트)"
+  },
+  {
+   "id": "T-R4",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F6"
+   ],
+   "expect": "down",
+   "instruction": "Replace the fully glazed front with a solid wall that has two small square windows.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (정면 전체 유리창)"
+  },
+  {
+   "id": "T-R5",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "F7"
+   ],
+   "expect": "down",
+   "instruction": "On the left side, split the joined first- and second-floor window into two separate windows with a solid concrete band between the floors.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (왼쪽 1, 2층 창 연결)"
+  },
+  {
+   "id": "T-R6",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F1",
+    "F0"
+   ],
+   "expect": "down",
+   "instruction": "Replace the curved, continuous wall-and-roof slab with straight vertical walls and a separate flat roof that meet at sharp corners.",
+   "court": "법원: 외벽과 지붕슬래브가 곡선으로 이어져 … 분절 없이 하나의 선으로 연결되어 마치 건축물 전체가 하나의 거대한 판에 의하여 말려 있는 것처럼 보이는 형태"
+  },
+  {
+   "id": "T-I1",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)"
+  },
+  {
+   "id": "T-I2",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the time of day to dusk with warm interior lights on. Do not change the building.",
+   "court": "(무관한 변형: 시간대 빛)"
+  },
+  {
+   "id": "T-N",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)"
+  },
+  {
+   "id": "H-R1",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "E085"
+   ],
+   "expect": "down",
+   "instruction": "Remove the cornice along the roof line so the wall ends in a plain flat edge.",
+   "court": "법원: it is a standard feature that has been used at the cornice of roof lines since the time of the Greeks.",
+   "note": "filtered (unprotectable) feature: tests only whether the score responds to the named condition, not legal relevance"
+  },
+  {
+   "id": "H-R2",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "E083"
+   ],
+   "expect": "down",
+   "instruction": "Remove the alternating vertical elements on the facade so the wall surface is continuous and flat.",
+   "court": "법원: alternating vertical elements are a standard feature",
+   "note": "filtered (unprotectable) feature: tests only whether the score responds to the named condition, not legal relevance"
+  },
+  {
+   "id": "H-I1",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)"
+  },
+  {
+   "id": "H-N",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)"
   }
  ]
 }

@@ -57,7 +57,7 @@ thread so the collaborator (or Claude) can read the whole state without Drive ac
 
 ## What-if edits on adjudicated pairs (protocol trial)
 
-`poc/case_whatif.json` lists edits of the **defendant** exterior in two derivation cases (웨이브온, Shine;
+`poc/case_whatif.json` lists edits of the **defendant** exterior in four derivation cases (웨이브온, Shine, 테라로사, Humphreys;
 never the 8 held-out cases). Each edit cites the court statement it tests:
 
 | kind | what changes in B | expected |
