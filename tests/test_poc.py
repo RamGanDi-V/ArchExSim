@@ -314,3 +314,55 @@ def test_case_images_download_and_crop(tmp_path, monkeypatch):
     assert case_images.download(f, tmp_path) == []  # already there
     df = case_probe([PixelMethod()], tmp_path, f)
     assert len(df) == 1
+
+
+def test_repo_case_whatif_file_is_valid():
+    from archexsim.poc.case_whatif import load_config
+
+    cfg = load_config("poc/case_whatif.json")
+    probes = json.loads(open(cfg["probe_file"], encoding="utf-8").read())
+    by_id = {p["id"]: p for p in probes["probes"]}
+    ids = [e["id"] for e in cfg["edits"]]
+    assert len(ids) == len(set(ids))
+    for e in cfg["edits"]:
+        assert e["base"] in probes["images"]
+        assert e["court"]
+        if e["kind"] in ("removal", "transplant"):
+            assert e["target_probes"]
+            for t in e["target_probes"]:
+                assert by_id[t]["b"] == e["base"], (e["id"], t)
+                assert by_id[t].get("enabled", True)
+        else:
+            assert not e["target_probes"]
+
+
+def test_case_whatif_edit_score_and_summary(tmp_path):
+    from archexsim.poc.case_whatif import WhatIfStore, cmd_edit, score, summarize
+
+    (tmp_path / "c").mkdir()
+    Image.new("RGB", (20, 10), (200, 0, 0)).save(tmp_path / "c" / "a.png")
+    Image.new("RGB", (20, 10), (180, 0, 0)).save(tmp_path / "c" / "b.png")
+    probe_cfg = {"images": {"A": {"files": ["a.png"]}, "B": {"files": ["b.png"]}},
+                 "probes": [{"case": "c", "a": "A", "b": "B", "id": "P1", "condition": "x",
+                             "court": "similar"},
+                            {"case": "c", "a": "A", "b": "B", "id": "P2", "condition": "yy",
+                             "court": "different"}]}
+    cfg = {"edits": [{"id": "R", "case": "c", "base": "B", "kind": "removal", "aspect": "shape",
+                      "target_probes": ["P1"], "expect": "down", "instruction": "remove it",
+                      "court": "q"},
+                     {"id": "N", "case": "c", "base": "B", "kind": "null", "aspect": "null",
+                      "target_probes": [], "expect": "flat", "instruction": "same", "court": "-"}]}
+    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])
+    store = WhatIfStore(tmp_path / "c")
+    assert {i.edit_id for i in store.all()} == {"R", "N"}
+    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])  # finished items are skipped
+    assert len(store.path.read_text().splitlines()) == 2
+    df = score([PixelMethod()], tmp_path / "c", cfg, probe_cfg)
+    assert len(df) == 4 and np.allclose(df.delta, 0)  # identity edit: nothing moves
+    s = summarize(df).set_index("edit_id")
+    assert s.loc["R", "selectivity"] == 0 and not s.loc["R", "hit"]
+    # a method whose target score drops while the other stays: selectivity > 0, rank 1
+    df.loc[(df.edit_id == "R") & df.is_target, "delta"] = -0.5
+    s = summarize(df).set_index("edit_id")
+    assert s.loc["R", "hit"] and s.loc["R", "target_rank"] == 1.0
+    assert s.loc["R", "selectivity"] == 0.5

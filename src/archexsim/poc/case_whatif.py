@@ -1,0 +1,315 @@
+"""What-if edits on adjudicated building pairs (protocol trial, qualitative).
+
+For a case pair (A = plaintiff exterior, B = defendant exterior) we edit B and ask whether a
+method's *conditioned* score moves only for the feature the court pointed at:
+
+- ``removal``: take away from B a feature the court found similar -> that probe's score drops.
+- ``transplant``: give B the plaintiff's version of a feature the court found different ->
+  that probe's score rises.
+- ``irrelevant`` (weather, light) and ``null``: scores barely move.
+
+Edits are listed in ``poc/case_whatif.json``; each one cites the court statement it tests.
+Results answer only "does the score respond to the feature the court named"; they are never an
+infringement finding. Input and edited images stay in the private case folder
+(``<case_dir>/whatif/``): never in the repo, the share bundle or a paper figure.
+
+    python -m archexsim.poc.case_whatif edit  --case-dir <private> --editors flux
+    python -m archexsim.poc.case_whatif qc    --case-dir <private>
+    python -m archexsim.poc.case_whatif score --case-dir <private> --out <RUN_DIR> [--methods ...]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from PIL import Image
+
+from ..aspects import KEEP_REST
+from .build import EDITOR_ALIASES, qc_verdict, stable_seed
+
+KINDS = ("removal", "transplant", "irrelevant", "null")
+EXPECT = {"removal": "down", "transplant": "up", "irrelevant": "flat", "null": "flat"}
+
+
+@dataclass
+class WhatIfItem:
+    edit_id: str
+    editor: str
+    base: str
+    path: str  # relative to <case_dir>/whatif
+    sha256: str
+    model_id: str
+    seed: int | None
+    usage_restriction: str
+    instruction: str
+    created: str
+    qc: dict = field(default_factory=dict)
+
+
+def whatif_dir(case_dir: Path) -> Path:
+    return Path(case_dir) / "whatif"
+
+
+class WhatIfStore:
+    """Append-only jsonl in the private folder; the latest line per (edit, editor) wins."""
+
+    def __init__(self, case_dir: Path):
+        self.dir = whatif_dir(case_dir)
+        self.path = self.dir / "items.jsonl"
+
+    def all(self) -> list[WhatIfItem]:
+        if not self.path.exists():
+            return []
+        latest = {}
+        for line in self.path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                d = json.loads(line)
+                latest[(d["edit_id"], d["editor"])] = WhatIfItem(**d)
+        return list(latest.values())
+
+    def append(self, item: WhatIfItem) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(asdict(item), ensure_ascii=False) + "\n")
+
+    def load(self, item: WhatIfItem) -> Image.Image:
+        return Image.open(self.dir / item.path).convert("RGB")
+
+
+def load_config(path: Path) -> dict:
+    cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+    for e in cfg["edits"]:
+        if e["kind"] not in KINDS:
+            raise ValueError(f"{e['id']}: unknown kind {e['kind']}")
+        e.setdefault("expect", EXPECT[e["kind"]])
+    return cfg
+
+
+def full_instruction(edit: dict) -> str:
+    text = edit["instruction"].strip()
+    if edit["kind"] == "null":
+        return text
+    # irrelevant edits change light/weather on purpose, so they only keep the building
+    if edit["kind"] == "irrelevant":
+        return text + " Keep the building, the camera viewpoint and the framing identical."
+    return text + KEEP_REST
+
+
+def _base_images(case_dir: Path, probe_cfg: dict, keys: set[str]) -> dict[str, Image.Image]:
+    from .run import load_case_image
+
+    out = {}
+    for k in sorted(keys):
+        try:
+            out[k] = load_case_image(Path(case_dir), probe_cfg["images"][k], k)
+        except FileNotFoundError:
+            print(f"[whatif] image {k} missing: run archexsim.poc.case_images first")
+    return out
+
+
+def cmd_edit(case_dir: Path, cfg: dict, probe_cfg: dict, editors: list[str],
+             only: list[str] | None = None) -> None:
+    from ..editors import get_editor
+
+    store = WhatIfStore(case_dir)
+    done = {(i.edit_id, i.editor) for i in store.all()}
+    edits = [e for e in cfg["edits"] if not only or e["id"] in only]
+    bases = _base_images(case_dir, probe_cfg, {e["base"] for e in edits})
+    for ed in editors:
+        editor = get_editor(EDITOR_ALIASES[ed])
+        for e in edits:
+            if (e["id"], ed) in done or e["base"] not in bases:
+                continue
+            seed = stable_seed("whatif", e["id"], ed)
+            instr = full_instruction(e)
+            try:
+                res = editor.edit(bases[e["base"]], instr, seed=seed)
+            except Exception as ex:  # keep going; report at the end
+                print(f"[whatif] {e['id']}/{ed}: {ex}")
+                continue
+            name = f"{e['id']}__{ed}.png"
+            store.dir.mkdir(parents=True, exist_ok=True)
+            res.image.convert("RGB").save(store.dir / name)
+            sha = hashlib.sha256((store.dir / name).read_bytes()).hexdigest()
+            store.append(WhatIfItem(
+                edit_id=e["id"], editor=ed, base=e["base"], path=name, sha256=sha,
+                model_id=res.model_id, seed=res.seed, usage_restriction=res.usage_restriction,
+                instruction=instr, created=datetime.now(timezone.utc).isoformat(timespec="seconds")))
+            print(f"[whatif] {e['id']}/{ed} -> {name} ({res.usage_restriction})")
+
+
+def cmd_qc(case_dir: Path, cfg: dict, probe_cfg: dict, redo: bool = False) -> None:
+    from ..qc import run_qc
+
+    store = WhatIfStore(case_dir)
+    edits = {e["id"]: e for e in cfg["edits"]}
+    items = store.all()
+    bases = _base_images(case_dir, probe_cfg, {i.base for i in items})
+    for it in items:
+        if (it.qc and not redo) or it.base not in bases or it.edit_id not in edits:
+            continue
+        e = edits[it.edit_id]
+        it.qc = run_qc(bases[it.base], store.load(it), e["aspect"], it.instruction)
+        store.append(it)
+        print(f"[whatif-qc] {it.edit_id}/{it.editor}: {qc_verdict(it.qc, e['aspect'])}")
+
+
+def score(methods, case_dir: Path, cfg: dict, probe_cfg: dict,
+          include_failed_qc: bool = True) -> pd.DataFrame:
+    """One row per (method, edit, editor, probe): score before (A,B) and after (A,B')."""
+    store = WhatIfStore(case_dir)
+    edits = {e["id"]: e for e in cfg["edits"]}
+    items = [i for i in store.all() if i.edit_id in edits]
+    probes = [p for p in probe_cfg["probes"] if p.get("enabled", True)]
+    keys = {i.base for i in items} | {p["a"] for p in probes if p["b"] in {i.base for i in items}}
+    images = _base_images(case_dir, probe_cfg, keys)
+    tasks = []  # (item, probe)
+    for it in items:
+        verdict = qc_verdict(it.qc, edits[it.edit_id]["aspect"]) if it.qc else "unchecked"
+        if verdict == "fail" and not include_failed_qc:
+            continue
+        images[f"W:{it.edit_id}:{it.editor}"] = store.load(it)
+        for p in probes:
+            if p["b"] == it.base and p["a"] in images:
+                tasks.append((it, p, verdict))
+    conds = {p["id"] + "|" + p["a"]: p["condition"] for _, p, _ in tasks}
+    rows = []
+    for m in methods:
+        m.set_inputs(images, conds)
+        needed = set()
+        for it, p, _ in tasks:
+            cid = p["id"] + "|" + p["a"]
+            needed |= {(p["a"], cid), (p["b"], cid), (f"W:{it.edit_id}:{it.editor}", cid)}
+        m.prepare(needed)
+        for it, p, verdict in tasks:
+            e, cid = edits[it.edit_id], p["id"] + "|" + p["a"]
+            before = m.sim(p["a"], p["b"], cid)
+            after = m.sim(p["a"], f"W:{it.edit_id}:{it.editor}", cid)
+            rows.append(dict(method=m.name, uses_condition=m.uses_condition, case=e["case"],
+                             edit_id=e["id"], kind=e["kind"], editor=it.editor, qc=verdict,
+                             usage_restriction=it.usage_restriction, a=p["a"], probe=p["id"],
+                             condition=p["condition"], court=p["court"],
+                             is_target=p["id"] in e.get("target_probes", []), expect=e["expect"],
+                             before=before, after=after, delta=after - before))
+        m.unload()
+    return pd.DataFrame(rows)
+
+
+def summarize(df: pd.DataFrame) -> pd.DataFrame:
+    """Per (method, edit, editor).
+
+    - target_delta: mean delta over the edit's target probes
+    - others_median: median delta over the other probes of the same pair(s)
+    - selectivity: (target_delta - others_median), sign-flipped for removals, so > 0 = the
+      targeted feature moved more than the rest, in the expected direction
+    - target_rank: rank of the target among all probes by delta in the expected direction
+      (1 = moved most); condition-blind methods tie everything (rank = mean rank)
+    - max_abs_delta: largest |delta| (for irrelevant / null edits this should be small)
+    """
+    out = []
+    for (m, eid, ed), g in df.groupby(["method", "edit_id", "editor"], sort=False):
+        kind, expect = g.kind.iloc[0], g.expect.iloc[0]
+        row = dict(method=m, edit_id=eid, editor=ed, kind=kind, expect=expect, qc=g.qc.iloc[0],
+                   n_probes=len(g), max_abs_delta=float(g.delta.abs().max()))
+        tg, ot = g[g.is_target], g[~g.is_target]
+        if len(tg) and expect in ("up", "down"):
+            sign = 1.0 if expect == "up" else -1.0
+            row["target_delta"] = float(tg.delta.mean())
+            row["others_median"] = float(ot.delta.median()) if len(ot) else np.nan
+            row["selectivity"] = sign * (row["target_delta"] - (row["others_median"]
+                                                                if len(ot) else 0.0))
+            r = (sign * g.delta).rank(ascending=False, method="average")
+            row["target_rank"] = float(r[g.is_target].mean())
+            row["hit"] = bool(row["selectivity"] > 1e-6)
+        out.append(row)
+    return pd.DataFrame(out)
+
+
+def report(out: Path, df: pd.DataFrame, summ: pd.DataFrame, cfg: dict) -> str:
+    def md(d: pd.DataFrame) -> str:
+        if not len(d):
+            return "(no rows)"
+        fmt = lambda v: f"{v:.3f}" if isinstance(v, float) else str(v)  # noqa: E731
+        head = "| " + " | ".join(map(str, d.columns)) + " |"
+        sep = "| " + " | ".join("---" for _ in d.columns) + " |"
+        body = ["| " + " | ".join(fmt(v) for v in r) + " |" for r in d.itertuples(index=False)]
+        return "\n".join([head, sep, *body])
+
+    lines = ["# What-if edits on adjudicated pairs (protocol trial)", "",
+             "Qualitative check, not an infringement finding: does the conditioned score respond "
+             "to the feature the court pointed at? selectivity > 0 = the target moved more than "
+             "the other conditions, in the expected direction. Condition-blind methods give "
+             "selectivity 0 by construction.", ""]
+    if len(summ):
+        tgt = summ[summ.kind.isin(["removal", "transplant"])]
+        if len(tgt):
+            lines += ["## Removal / transplant", "",
+                      md(tgt[["method", "edit_id", "editor", "kind", "qc", "target_delta",
+                              "others_median", "selectivity", "target_rank", "n_probes"]]), ""]
+            hit = tgt.groupby("method").agg(hit_rate=("hit", "mean"), n=("hit", "size"),
+                                            mean_selectivity=("selectivity", "mean")).reset_index()
+            lines += ["### Per method", "", md(hit), ""]
+        ctl = summ[summ.kind.isin(["irrelevant", "null"])]
+        if len(ctl):
+            lines += ["## Controls (irrelevant / null): largest |delta|", "",
+                      md(ctl[["method", "edit_id", "editor", "kind", "qc", "max_abs_delta"]]), ""]
+    lines += ["## Edits and the court statement each one tests", "",
+              md(pd.DataFrame([{"id": e["id"], "kind": e["kind"],
+                                "targets": ",".join(e.get("target_probes", [])),
+                                "court": e["court"]} for e in cfg["edits"]])), ""]
+    text = "\n".join(lines)
+    (out / "report.md").write_text(text, encoding="utf-8")
+    return text
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("step", choices=["edit", "qc", "score"])
+    ap.add_argument("--case-dir", type=Path, required=True)
+    ap.add_argument("--config", type=Path, default=Path("poc/case_whatif.json"))
+    ap.add_argument("--editors", default="flux", help="comma list of: " + ",".join(EDITOR_ALIASES))
+    ap.add_argument("--only", default="", help="comma list of edit ids")
+    ap.add_argument("--methods", default="")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--drop-failed-qc", action="store_true")
+    a = ap.parse_args()
+    cfg = load_config(a.config)
+    probe_cfg = json.loads(Path(cfg.get("probe_file", "poc/case_probe.json")).read_text("utf-8"))
+    if a.step == "edit":
+        eds = [e.strip() for e in a.editors.split(",") if e.strip()]
+        unknown = set(eds) - set(EDITOR_ALIASES)
+        if unknown:
+            raise SystemExit(f"unknown editors {unknown}; choose from {list(EDITOR_ALIASES)}")
+        cmd_edit(a.case_dir, cfg, probe_cfg, eds, [x for x in a.only.split(",") if x] or None)
+    elif a.step == "qc":
+        cmd_qc(a.case_dir, cfg, probe_cfg, redo=a.redo)
+    else:
+        from .embedders import ALL_METHODS, build_methods
+        from .run import seed_everything, write_env
+
+        if not a.out:
+            raise SystemExit("--out is required for score")
+        seed_everything(0)
+        a.out.mkdir(parents=True, exist_ok=True)
+        write_env(a.out)
+        methods = build_methods([m for m in (a.methods or ",".join(ALL_METHODS)).split(",") if m])
+        df = score(methods, a.case_dir, cfg, probe_cfg, include_failed_qc=not a.drop_failed_qc)
+        if df.empty:
+            raise SystemExit("no what-if edits to score: run the edit step first")
+        df.drop(columns=["a"]).to_csv(a.out / "whatif_scores.csv", index=False)
+        summ = summarize(df)
+        summ.to_csv(a.out / "whatif_summary.csv", index=False)
+        report(a.out, df, summ, cfg)
+        print(f"[whatif] report -> {a.out / 'report.md'}")
+
+
+if __name__ == "__main__":
+    main()

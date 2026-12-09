@@ -1,0 +1,191 @@
+{
+ "_about": "What-if edits on adjudicated pairs (protocol trial; derivation cases only, never the held-out 8). Each edit changes the DEFENDANT image (base) and is linked to the court statement it tests. removal: take away a feature the court found similar -> only that probe's conditioned score should drop. transplant: give B the plaintiff's version of a feature the court found different -> only that probe's score should rise. irrelevant / null: weather, light, no change -> scores should barely move. Read results only as 'does the model's aspect score respond to the feature the court pointed at', never as an infringement finding. Images (inputs and edits) stay in the private case folder; never in the repo, the share bundle or a paper figure.",
+ "probe_file": "poc/case_probe.json",
+ "edits": [
+  {
+   "id": "W-R1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "position",
+   "target_probes": [
+    "F102",
+    "F109"
+   ],
+   "expect": "down",
+   "instruction": "Rotate the upper volume of the building so that it sits exactly aligned on top of the lower volume, with its walls flush and continuous with the walls below (no twist, no offset).",
+   "court": "법원: 하부와 상부 매스가 일정각으로 틀어지고 벽면이 연속되지 않는 점에서 공통된다 / 감정인: 상하부 매스를 비틀어 얹은 형태 … 전체적인 관념과 느낌이 유사",
+   "note": ""
+  },
+  {
+   "id": "W-R2",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F108"
+   ],
+   "expect": "down",
+   "instruction": "Replace the large full-height window in the middle of the front of the upper volume with a solid exposed-concrete wall that has no window.",
+   "court": "법원: ⑥ 상부 매스 전면 중앙 통창 … 모두 유사하다",
+   "note": ""
+  },
+  {
+   "id": "W-R3",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F112"
+   ],
+   "expect": "down",
+   "instruction": "Make every rounded corner of the building sharp, square 90-degree corners.",
+   "court": "감정인: 라운드 처리된 모서리 … 모두 공통되며",
+   "note": ""
+  },
+  {
+   "id": "W-R4",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "F114"
+   ],
+   "expect": "down",
+   "instruction": "Remove the sunshade canopy from the facade completely; show the wall behind it.",
+   "court": "감정인: 차양의 위치 및 형태 … 모두 공통되며",
+   "note": ""
+  },
+  {
+   "id": "W-T1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "transplant",
+   "aspect": "position",
+   "target_probes": [
+    "F116"
+   ],
+   "expect": "up",
+   "instruction": "Make the lower volume project forward beyond the upper volume, instead of the upper volume projecting forward over the lower one.",
+   "court": "법원: P 건물은 하부 매스가 앞으로 튀어나온 형태로 건축된 데 비하여, S 건물은 상부 매스가 앞으로 튀어나오도록 조형 … 건축조건에 따라 발생할 수 있는 정도의 차이",
+   "note": "F116 describes the plaintiff's feature (lower mass projects forward); after the edit B should match it"
+  },
+  {
+   "id": "W-I1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)",
+   "note": ""
+  },
+  {
+   "id": "W-I2",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the time of day to warm late-afternoon golden-hour light. Do not change the building.",
+   "court": "(무관한 변형: 시간대 빛)",
+   "note": ""
+  },
+  {
+   "id": "W-N",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)",
+   "note": ""
+  },
+  {
+   "id": "S-T1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "transplant",
+   "aspect": "shape",
+   "target_probes": [
+    "F12"
+   ],
+   "expect": "up",
+   "instruction": "Mirror the twist of the tower so that it twists counterclockwise as it rises instead of clockwise. Keep its height, facade pattern and surroundings.",
+   "court": "법원: the direction of each tower's twist (the Freedom Tower twists clockwise and Olympic Tower twists counterclockwise)",
+   "note": ""
+  },
+  {
+   "id": "S-T2",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "transplant",
+   "aspect": "shape",
+   "target_probes": [
+    "F11"
+   ],
+   "expect": "up",
+   "instruction": "Make all four sides of the tower twist as it rises, instead of only two sides.",
+   "court": "법원: the number of sides of each tower that twist (the Freedom Tower's two versus Olympic Tower's four)",
+   "note": ""
+  },
+  {
+   "id": "S-R1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F14"
+   ],
+   "expect": "down",
+   "instruction": "Replace the diamond-shaped pattern on the facade with a plain glass curtain wall with straight horizontal and vertical mullions.",
+   "court": "법원: the Freedom Tower's twisting shape and undulating diamond-shaped facade make it substantially similar to Olympic Tower (배심 판단 사항)",
+   "note": ""
+  },
+  {
+   "id": "S-I1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the sky to a cloudy grey sky. Do not change the tower.",
+   "court": "(무관한 변형: 하늘)",
+   "note": ""
+  },
+  {
+   "id": "S-I2",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the lighting to evening light from the left. Do not change the tower.",
+   "court": "(무관한 변형: 빛)",
+   "note": ""
+  },
+  {
+   "id": "S-N",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)",
+   "note": ""
+  }
+ ]
+}

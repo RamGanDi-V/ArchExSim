@@ -54,3 +54,20 @@ appends it (keys redacted) to `<ROOT>/logs/<step>.log`. The last cell of each no
 
 Never in the bundle: full-size images, case-law images, keys. Drop the zip into the project
 thread so the collaborator (or Claude) can read the whole state without Drive access.
+
+## What-if edits on adjudicated pairs (protocol trial)
+
+`poc/case_whatif.json` lists edits of the **defendant** exterior in two derivation cases (웨이브온, Shine;
+never the 8 held-out cases). Each edit cites the court statement it tests:
+
+| kind | what changes in B | expected |
+|---|---|---|
+| removal | a feature the court found similar is taken away | only that condition's score drops |
+| transplant | B gets the plaintiff's version of a feature the court found different | only that score rises |
+| irrelevant / null | weather, light / nothing | scores barely move |
+
+`python -m archexsim.poc.case_whatif edit|qc|score` (notebook `notebooks/poc_case_whatif.ipynb`) writes
+`whatif_scores.csv`, `whatif_summary.csv` (target delta, selectivity, target rank, largest |delta| for
+controls) and `report.md`. Read results only as "does the score respond to the feature the court pointed
+at", never as an infringement finding. Input and edited images stay in `<case_dir>/whatif/` (private).
+The final case study on the held-out cases runs only after methods and metrics are frozen.
