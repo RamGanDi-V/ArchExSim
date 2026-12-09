@@ -195,8 +195,11 @@ def test_repo_case_probe_file_is_valid():
     cfg = json.loads(open("poc/case_probe.json", encoding="utf-8").read())
     for p in cfg["probes"]:
         assert p["a"] in cfg["images"] and p["b"] in cfg["images"]
-        assert p["court"] in {"similar", "different", "not_decided",
-                              "filtered_before_comparison", "unknown"}
+        assert p["court"] in {"similar", "different", "different_minor", "common_idea_level",
+                              "not_compared", "unknown"}
+        assert p["protection"] in {"protected", "not_decided", "filtered"}
+        img = cfg["images"][p["a"]]
+        assert ("url" in img) != ("files" in img)
 
 
 def test_build_methods_names():
@@ -275,3 +278,39 @@ def test_report_with_case_probe_only(tmp_path):
     qc = pd.DataFrame(columns=["editor", "aspect", "verdict", "changed_aspects"])
     text = report(tmp_path, qc, empty, pd.DataFrame(), empty, case)
     assert "Case-law probe" in text and (tmp_path / "report.md").exists()
+
+
+def test_case_images_download_and_crop(tmp_path, monkeypatch):
+    import io as _io
+
+    from archexsim.poc import case_images
+
+    buf = _io.BytesIO()
+    im = Image.new("RGB", (40, 20), (255, 0, 0))
+    im.paste((0, 0, 255), (20, 0, 40, 20))
+    im.save(buf, format="PNG")
+
+    class R:
+        content = buf.getvalue()
+
+        def raise_for_status(self):
+            pass
+
+    calls = []
+    monkeypatch.setattr(case_images.requests, "get", lambda url, **k: calls.append(url) or R())
+    probe = {"images": {"L": {"url": "http://x/p.png", "crop": "left"},
+                        "R": {"url": "http://x/p.png", "crop": "right"},
+                        "F": {"files": ["a.png"]}},
+             "probes": [{"case": "c", "a": "L", "b": "R", "id": "1", "condition": "c",
+                         "court": "similar"}]}
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps(probe))
+    done = case_images.download(f, tmp_path)
+    assert done == ["L", "R"] and len(calls) == 1  # same url fetched once
+    left = Image.open(case_images.public_path(tmp_path, "L"))
+    right = Image.open(case_images.public_path(tmp_path, "R"))
+    assert left.size == (20, 20) and left.getpixel((5, 5))[0] > 200
+    assert right.getpixel((5, 5))[2] > 200
+    assert case_images.download(f, tmp_path) == []  # already there
+    df = case_probe([PixelMethod()], tmp_path, f)
+    assert len(df) == 1

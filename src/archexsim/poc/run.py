@@ -136,7 +136,11 @@ def score_all(methods: list[Method], images, conds, todo: pd.DataFrame) -> pd.Da
     return pd.concat(out, ignore_index=True)
 
 
-def load_case_image(case_dir: Path, spec: dict) -> Image.Image:
+def load_case_image(case_dir: Path, spec: dict, key: str = "") -> Image.Image:
+    if "url" in spec:  # downloaded (and cropped) by archexsim.poc.case_images
+        from .case_images import public_path
+
+        return Image.open(public_path(case_dir, key)).convert("RGB")
     ims = [Image.open(case_dir / f).convert("RGB") for f in spec["files"]]
     if len(ims) == 1:
         return ims[0]
@@ -151,8 +155,20 @@ def load_case_image(case_dir: Path, spec: dict) -> Image.Image:
 
 def case_probe(methods: list[Method], case_dir: Path, probe_file: Path) -> pd.DataFrame:
     cfg = json.loads(probe_file.read_text(encoding="utf-8"))
-    images = {k: load_case_image(case_dir, v) for k, v in cfg["images"].items()}
-    conds = {p["id"] + "|" + p["a"]: p["condition"] for p in cfg["probes"]}
+    probes = [p for p in cfg["probes"] if p.get("enabled", True)]
+    keys = {p["a"] for p in probes} | {p["b"] for p in probes}
+    images, missing = {}, []
+    for k in sorted(keys):
+        try:
+            images[k] = load_case_image(case_dir, cfg["images"][k], k)
+        except FileNotFoundError:
+            missing.append(k)
+    if missing:
+        print(f"[case] missing images {missing}: run archexsim.poc.case_images first; "
+              "probes that need them are skipped")
+    probes = [p for p in probes if p["a"] in images and p["b"] in images]
+    cfg = {**cfg, "probes": probes}
+    conds = {p["id"] + "|" + p["a"]: p["condition"] for p in probes}
     rows = []
     for m in methods:
         m.set_inputs(images, conds)
@@ -165,6 +181,7 @@ def case_probe(methods: list[Method], case_dir: Path, probe_file: Path) -> pd.Da
             cid = p["id"] + "|" + p["a"]
             rows.append(dict(method=m.name, case=p["case"], a=p["a"], b=p["b"], id=p["id"],
                              condition=p["condition"], court=p["court"],
+                             protection=p.get("protection", ""), level=p.get("level", ""),
                              score=m.sim(p["a"], p["b"], cid)))
         m.unload()
     df = pd.DataFrame(rows)
@@ -215,7 +232,8 @@ def report(out: Path, qc: pd.DataFrame, summary: pd.DataFrame, gap: pd.DataFrame
         lines += ["## Per aspect at L3 (all editors)", "", md(piv), ""]
     if case is not None and len(case):
         lines += ["## Case-law probe (qualitative; rank 1 = most similar condition for that pair)",
-                  "", md(case[["method", "id", "condition", "court", "score", "rank_in_pair"]]), ""]
+                  "", md(case[[c for c in ["method", "id", "condition", "protection", "court", "score",
+                                   "rank_in_pair"] if c in case]]), ""]
     text = "\n".join(lines)
     (out / "report.md").write_text(text, encoding="utf-8")
     return text

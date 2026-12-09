@@ -1,45 +1,620 @@
 {
-  "_about": [
-    "Qualitative probe with images from court cases (not for tuning, not for publication).",
-    "Images are NOT in this repo: they come from judgment/complaint PDFs and stay in a private",
-    "folder (internal research use only). Paths are relative to --case-dir.",
-    "None of these cases is in the 8 held-out validation cases (checked 2026-12-09 against",
-    "sheet 8_검증용_보류 of ArchSim_판례_외관서술_총망라.xlsx).",
-    "Image-to-work mapping marked confirmed=false was inferred from the pictures only and must",
-    "be checked against the figure captions in the PDFs before results are read.",
-    "court: similar | different | not_decided | filtered_before_comparison | unknown.",
-    "Condition texts are quoted or condensed from the judgment (ids refer to the xlsx)."
-  ],
-  "images": {
-    "shine_99":       {"files": ["US_Shine_v_Childs_2005/img-016-082.png"], "work": "Shine '99 (plaintiff, scale model)", "confirmed": false},
-    "olympic_tower":  {"files": ["US_Shine_v_Childs_2005/img-017-087.png"], "work": "Olympic Tower (plaintiff, exterior model)", "confirmed": false},
-    "freedom_2003":   {"files": ["US_Shine_v_Childs_2005/img-018-089.png"], "work": "Freedom Tower 2003 design (defendant)", "confirmed": false},
-    "humphreys_pl":   {"files": ["US_Humphreys_v_Lessard_2015/img-026-004.png"], "work": "plaintiff building (photo)", "confirmed": false},
-    "humphreys_df":   {"files": ["US_Humphreys_v_Lessard_2015/img-026-006.png"], "work": "defendant building (rendering)", "confirmed": false},
-    "park_model":     {"files": ["US_Park_v_SOM_2017_소장/img-003-003.png", "US_Park_v_SOM_2017_소장/img-003-004.png", "US_Park_v_SOM_2017_소장/img-003-005.png", "US_Park_v_SOM_2017_소장/img-003-006.png", "US_Park_v_SOM_2017_소장/img-003-007.png"], "stack": "vertical", "work": "plaintiff tower model (complaint figure, 5 slices)", "confirmed": false},
-    "park_owtc":      {"files": ["US_Park_v_SOM_2017_소장/img-003-008.png"], "work": "One World Trade Center (defendant, photo)", "confirmed": false}
+ "_about": [
+  "Case-law probe: exterior image of the plaintiff's work (a) vs exterior image of the defendant's work (b),",
+  "with the court's statement per feature. Qualitative only: never used for tuning or model choice.",
+  "Images are NOT in this repo. Judgment/complaint figures ('files') and news/web images ('url') are",
+  "stored in a private Drive folder for internal research only and must not be published.",
+  "Download the 'url' images with: python -m archexsim.poc.case_images --probe poc/case_probe.json --case-dir <dir>",
+  "None of these cases is among the 8 held-out validation cases (sheet 8_검증용_보류, checked 2026-12-09).",
+  "protection: protected | not_decided | filtered (idea/common/functional/style). court: similar | different |",
+  "different_minor | common_idea_level | not_compared | unknown. Korean features were translated by Claude;",
+  "court_text keeps the original. confirmed=false: image-to-work mapping or crop still to be checked.",
+  "Feature data come from the case-law flow graph (caselaw/graph/index.html) and the case-law xlsx."
+ ],
+ "images": {
+  "terarosa": {
+   "url": "https://newsimg.hankookilbo.com/cms/articlerelease/2020/05/10/202005101500076621_4.jpg",
+   "source_page": "https://www.hankookilbo.com/News/Read/202005101500076621",
+   "credit": "한국일보 (독자 제공)",
+   "work": "테라로사 강릉 사천점 (원 건축물)",
+   "side": "original",
+   "confirmed": true
   },
-  "probes": [
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C28",
-     "condition": "an undulating diamond-shaped pattern covering the facade", "court": "similar"},
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "E059",
-     "condition": "a twisting tower shape", "court": "similar"},
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C25",
-     "condition": "the tower twists on all four sides", "court": "different"},
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "olympic_tower", "b": "freedom_2003", "id": "C26",
-     "condition": "the tower twists counterclockwise", "court": "different"},
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "shine_99", "b": "freedom_2003", "id": "C29",
-     "condition": "four graded setbacks on one side that narrow as the tower rises", "court": "different"},
-    {"case": "Shine v. Childs (S.D.N.Y. 2005)", "a": "shine_99", "b": "freedom_2003", "id": "C24",
-     "condition": "two straight parallel sides and two twisting sides", "court": "not_decided"},
-    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E086",
-     "condition": "the overall shape, size and exterior appearance of the building", "court": "different"},
-    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E083",
-     "condition": "alternating vertical elements on the facade", "court": "filtered_before_comparison"},
-    {"case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)", "a": "humphreys_pl", "b": "humphreys_df", "id": "E085",
-     "condition": "the cornice at the roof line", "court": "filtered_before_comparison"},
-    {"case": "Park v. SOM (complaint, S.D.N.Y. 2017)", "a": "park_model", "b": "park_owtc", "id": "TODO",
-     "condition": "the overall tower silhouette", "court": "unknown",
-     "note": "placeholder: replace with the features the complaint alleges; court outcome not yet in our corpus"}
-  ]
+  "terarosa_copy": {
+   "url": "https://newsimg.hankookilbo.com/cms/articlerelease/2020/05/10/202005101500076621_5.jpg",
+   "source_page": "https://www.hankookilbo.com/News/Read/202005101500076621",
+   "credit": "한국일보 (독자 제공)",
+   "work": "경남 사천의 모방 카페 (피고인 설계)",
+   "side": "copy",
+   "confirmed": true
+  },
+  "waveon": {
+   "url": "https://newsimg.hankookilbo.com/cms/articlerelease/2023/09/20/2aa6d5f2-7081-4652-aadd-9d3de607272e.png",
+   "crop": "left",
+   "source_page": "https://www.hankookilbo.com/news/article/A2023092014500001154",
+   "credit": "한국일보 (이뎀건축사사무소 제공)",
+   "work": "웨이브온, 부산 기장 (원고 설계)",
+   "side": "original",
+   "confirmed": false,
+   "note": "caption: Wave-On left, Ulsan cafe right; crop line assumed at the middle"
+  },
+  "waveon_copy": {
+   "url": "https://newsimg.hankookilbo.com/cms/articlerelease/2023/09/20/2aa6d5f2-7081-4652-aadd-9d3de607272e.png",
+   "crop": "right",
+   "source_page": "https://www.hankookilbo.com/news/article/A2023092014500001154",
+   "credit": "한국일보 (이뎀건축사사무소 제공)",
+   "work": "울산 북구 동해안로 카페 (피고)",
+   "side": "copy",
+   "confirmed": false
+  },
+  "waveon_alt": {
+   "url": "https://cdn.lawtimes.co.kr/news/photo/202309/191485_75564_0029.jpg",
+   "source_page": "https://www.lawtimes.co.kr/news/articleView.html?idxno=191485",
+   "credit": "법률신문 (이뎀건축사사무소 제공)",
+   "work": "웨이브온 전경 (다른 시점, 참고용)",
+   "side": "original",
+   "confirmed": true
+  },
+  "shine_99": {
+   "files": [
+    "US_Shine_v_Childs_2005/img-016-082.png"
+   ],
+   "work": "Shine '99 (plaintiff, scale model)",
+   "side": "original",
+   "confirmed": false
+  },
+  "olympic_tower": {
+   "files": [
+    "US_Shine_v_Childs_2005/img-017-087.png"
+   ],
+   "work": "Olympic Tower (plaintiff, exterior model)",
+   "side": "original",
+   "confirmed": false
+  },
+  "freedom_2003": {
+   "files": [
+    "US_Shine_v_Childs_2005/img-018-089.png"
+   ],
+   "work": "Freedom Tower 2003 design (defendant)",
+   "side": "copy",
+   "confirmed": false
+  },
+  "humphreys_pl": {
+   "files": [
+    "US_Humphreys_v_Lessard_2015/img-026-004.png"
+   ],
+   "work": "plaintiff building (photo)",
+   "side": "original",
+   "confirmed": false
+  },
+  "humphreys_df": {
+   "files": [
+    "US_Humphreys_v_Lessard_2015/img-026-006.png"
+   ],
+   "work": "defendant building (rendering)",
+   "side": "copy",
+   "confirmed": false
+  },
+  "park_model": {
+   "files": [
+    "US_Park_v_SOM_2017_소장/img-003-003.png",
+    "US_Park_v_SOM_2017_소장/img-003-004.png",
+    "US_Park_v_SOM_2017_소장/img-003-005.png",
+    "US_Park_v_SOM_2017_소장/img-003-006.png",
+    "US_Park_v_SOM_2017_소장/img-003-007.png"
+   ],
+   "stack": "vertical",
+   "work": "plaintiff tower model (complaint figure, 5 slices)",
+   "side": "original",
+   "confirmed": false
+  },
+  "park_owtc": {
+   "files": [
+    "US_Park_v_SOM_2017_소장/img-003-008.png"
+   ],
+   "work": "One World Trade Center (defendant, photo)",
+   "side": "copy",
+   "confirmed": false
+  },
+  "sieger_design": {
+   "url": "https://images.adsttc.com/media/images/534e/f6e4/c07a/8071/8e00/0001/large_jpg/72-8.jpg?1397683931",
+   "crop": "left",
+   "source_page": "https://www.archdaily.com/497568/what-makes-a-copy-cat-a-copy-cat-the-complex-case-of-architectural-copyright",
+   "credit": "ArchDaily (Mitch Tuchman; source: U.S. District Court S.D. Fla.)",
+   "work": "Sieger Suarez design for the Regalia site (plaintiff)",
+   "side": "original",
+   "confirmed": false,
+   "note": "layout of the court figure not checked; crop is a guess"
+  },
+  "arq_design": {
+   "url": "https://images.adsttc.com/media/images/534e/f6e4/c07a/8071/8e00/0001/large_jpg/72-8.jpg?1397683931",
+   "crop": "right",
+   "source_page": "https://www.archdaily.com/497568/what-makes-a-copy-cat-a-copy-cat-the-complex-case-of-architectural-copyright",
+   "credit": "ArchDaily (Mitch Tuchman; source: U.S. District Court S.D. Fla.)",
+   "work": "Arquitectonica's Regalia design (defendant)",
+   "side": "copy",
+   "confirmed": false
+  }
+ },
+ "probes": [
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F0",
+   "condition": "the exterior walls and the roof slab run as one continuous line",
+   "court_text": "외벽과 지붕 슬래브가 하나의 선으로 이어진다",
+   "level": "L1",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피해자 건축물은 외벽과 지붕슬래브가 곡선으로 이어져 1층, 2층 사이의 슬래브에 이르기까지 분절 없이 하나의 선으로 연결되어 마치 건축물 전체가 하나의 거대한 판에 의하여 말려 있는 것처럼 보이는 형태를 보이면서, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있고 그 끝이 45도 각도로 마감되어 있으며, 아래보다 위가 더 넓은 모양으로 양쪽 외벽이 비슷하게 기울어져 있는 특징이 있고"
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F1",
+   "condition": "the whole building looks as if rolled from one large sheet",
+   "court_text": "건물 전체가 하나의 판에 말린 것 같은 형태",
+   "level": "L1",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피해자 건축물은 외벽과 지붕슬래브가 곡선으로 이어져 1층, 2층 사이의 슬래브에 이르기까지 분절 없이 하나의 선으로 연결되어 마치 건축물 전체가 하나의 거대한 판에 의하여 말려 있는 것처럼 보이는 형태를 보이면서, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있고 그 끝이 45도 각도로 마감되어 있으며, 아래보다 위가 더 넓은 모양으로 양쪽 외벽이 비슷하게 기울어져 있는 특징이 있고"
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F2",
+   "condition": "the slab joined to the exterior wall projects over only two thirds of the building",
+   "court_text": "외벽과 이어진 슬래브가 건물의 3분의 2까지만 돌출된다",
+   "level": "L3",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피고인 건축물은 피해자 건축물보다 규모가 조금 크긴 하지만 외벽과 연결된 슬래브가 곡선으로 이어져 1층과 2층 사이의 슬래브에 이르기까지 분절 없이 반 클럽 형태로 연결되어 있고, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 윈쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 전체적으로 투명한 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F3",
+   "condition": "the end of the projecting slab is finished at a 45-degree angle",
+   "court_text": "돌출된 슬래브 끝이 45도로 마감된다",
+   "level": "L3",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피고인 건축물은 피해자 건축물보다 규모가 조금 크긴 하지만 외벽과 연결된 슬래브가 곡선으로 이어져 1층과 2층 사이의 슬래브에 이르기까지 분절 없이 반 클럽 형태로 연결되어 있고, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 윈쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 전체적으로 투명한 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F4",
+   "condition": "both side walls lean outward so the building is wider at the top",
+   "court_text": "양쪽 외벽이 위로 갈수록 넓어지게 기울어 있다",
+   "level": "L2",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피해자 건축물은 외벽과 지붕슬래브가 곡선으로 이어져 1층, 2층 사이의 슬래브에 이르기까지 분절 없이 하나의 선으로 연결되어 마치 건축물 전체가 하나의 거대한 판에 의하여 말려 있는 것처럼 보이는 형태를 보이면서, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있고 그 끝이 45도 각도로 마감되어 있으며, 아래보다 위가 더 넓은 모양으로 양쪽 외벽이 비슷하게 기울어져 있는 특징이 있고"
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F5",
+   "condition": "board-marked exposed concrete skin",
+   "court_text": "송판무늬 노출콘크리트 외피",
+   "level": "L2",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피고인 건축물은 피해자 건축물보다 규모가 조금 크긴 하지만 외벽과 연결된 슬래브가 곡선으로 이어져 1층과 2층 사이의 슬래브에 이르기까지 분절 없이 반 클럽 형태로 연결되어 있고, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 윈쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 전체적으로 투명한 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F6",
+   "condition": "the whole front is glazed",
+   "court_text": "정면 전체가 유리창",
+   "level": "L1",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피고인 건축물은 피해자 건축물보다 규모가 조금 크긴 하지만 외벽과 연결된 슬래브가 곡선으로 이어져 1층과 2층 사이의 슬래브에 이르기까지 분절 없이 반 클럽 형태로 연결되어 있고, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 윈쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 전체적으로 투명한 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F7",
+   "condition": "on the left, the first- and second-floor windows are joined into one opening",
+   "court_text": "왼쪽의 1, 2층 창이 하나로 연결된다",
+   "level": "L3",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "피고인 건축물은 피해자 건축물보다 규모가 조금 크긴 하지만 외벽과 연결된 슬래브가 곡선으로 이어져 1층과 2층 사이의 슬래브에 이르기까지 분절 없이 반 클럽 형태로 연결되어 있고, 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 윈쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 전체적으로 투명한 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "a": "terarosa",
+   "b": "terarosa_copy",
+   "id": "F8",
+   "condition": "a terrace without windows on the right side of the second floor",
+   "court_text": "오른쪽 2층에 창이 없는 테라스",
+   "level": "L3",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "송판무의 노출콘크리트로 마감한 외피, 건축물 왼쪽 부분에 1, 2층 창을 연결한 점, 돌출시킨 2층 바닥 슬래브를 제외하고는 전면부를 모두 창으로 한 점, 건축물 오른쪽 2층에 창이 없는 테라스로 한 점이 조합되어 전체적인 외관이 투명하고 세련된 느낌을 주는 사실이 인정된다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F91",
+   "condition": "visually separated lower and upper masses",
+   "court_text": "시각적으로 분리된 상·하부 매스",
+   "level": "",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "시각적으로 분리된 상·하부 매스, 도로 측 콘크리트 벽체가 바다 측 유리벽을 감싸는 형태의 하부 매스, 비뚤어진 5각 평면에서 조형 변화를 가한 상부 매스는 수익성, 효율성 등 기능적 요인과 무관하거나 오히려 배치되는 특징으로, 개별적으로 분리하여 보더라도 건물의 외형에 관심을 끌도록 하는 요소, 즉 독자적인 감상 대상이 되는 요소들이라고 판단하면서"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F95",
+   "condition": "the form changes from floor to floor",
+   "court_text": "층별로 조형의 변화가 발생",
+   "level": "",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상·하부의 건물 조형을 분리하고 여러 방향에서 다양한 입면을 관찰할 수 있음과 동시에 층별로 조형의 변화가 발생하도록 다른 건물과는 확실히 구분되는 특성을 지니게 하였다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F98",
+   "condition": "smoothly finished exposed concrete",
+   "court_text": "노출 콘크리트의 매끈한 마감처리",
+   "level": "",
+   "protection": "protected",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "노출콘크리트 공법, 층별 슬래브와 외벽의 선이 분절 없이 하나의 선으로 연결되는 건축 형태, 외벽과 창호를 어긋나게 설치한 건축 형태 등은 다른 건축물에서도 흔히 볼 수 있는 아이디어에 불과하여 창작성이 있다고 보기 어렵고"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F102",
+   "condition": "the lower and upper masses are rotated against each other at an angle and the wall surfaces are not continuous",
+   "court_text": "하부와 상부 매스가 일정각으로 틀어지고 벽면이 연속되지 않는",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "하부와 상부 매스가 일정각으로 틀어지고 벽면이 연속되지 않는 점에서 공통된다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F104",
+   "condition": "a box-shaped projection on the third floor with a downward-facing view window",
+   "court_text": "3층에서 바닥 방향 조망창이 형성된 박스형 돌출공간",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "다른 면·시점 필요",
+   "quote": "① 내부 계단을 따라 형성된 콘크리트 경사벽, ② 3층에서 바닥 방향 조망창이 형성된 박스형 돌출공간, ③ 2층 공간이 경사벽을 따라 3층 돌출공간까지 연속되는 형태의 조형, ④ 경사벽 및 돌출공간을 떠받치는 형태의 유리벽, ⑤ 기울어진 ㄷ자형 발코니벽, ⑥ 상부 매스 전면 중앙 통창 등이 모두 유사하다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F107",
+   "condition": "a tilted U-shaped balcony wall",
+   "court_text": "기울어진 ㄷ자형 발코니벽",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "다른 면·시점 필요",
+   "quote": "① 내부 계단을 따라 형성된 콘크리트 경사벽, ② 3층에서 바닥 방향 조망창이 형성된 박스형 돌출공간, ③ 2층 공간이 경사벽을 따라 3층 돌출공간까지 연속되는 형태의 조형, ④ 경사벽 및 돌출공간을 떠받치는 형태의 유리벽, ⑤ 기울어진 ㄷ자형 발코니벽, ⑥ 상부 매스 전면 중앙 통창 등이 모두 유사하다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F108",
+   "condition": "a large full-height window at the center of the front of the upper mass",
+   "court_text": "상부 매스 전면 중앙 통창",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "① 내부 계단을 따라 형성된 콘크리트 경사벽, ② 3층에서 바닥 방향 조망창이 형성된 박스형 돌출공간, ③ 2층 공간이 경사벽을 따라 3층 돌출공간까지 연속되는 형태의 조형, ④ 경사벽 및 돌출공간을 떠받치는 형태의 유리벽, ⑤ 기울어진 ㄷ자형 발코니벽, ⑥ 상부 매스 전면 중앙 통창 등이 모두 유사하다."
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F109",
+   "condition": "the upper mass is set twisted on top of the lower mass",
+   "court_text": "상하부 매스를 비틀어 얹은 형태",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상하부 매스를 비틀어 얹은 형태에 관한 부분을 상세히 살피면 일부 미감의 차이가 나타나나 그 전체적인 관념과 느낌이 유사하고, 상부 매스의 조형성은 평면도를 통해 확인되는 외곽 형태, 2층 전면부 창턱, 라운드 처리된 모서리, 데크영역의 형태, 위치 및 점유비율, 차양의 위치 및 형태, 수직홀 위치 및 형태 등이 모두 공통되며, 일부 꺾임의 차이 정도로는 실질적인 차이가 발생하였다고 볼 수 없다"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F111",
+   "condition": "the window sill along the front of the second floor",
+   "court_text": "2층 전면부 창턱",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상하부 매스를 비틀어 얹은 형태에 관한 부분을 상세히 살피면 일부 미감의 차이가 나타나나 그 전체적인 관념과 느낌이 유사하고, 상부 매스의 조형성은 평면도를 통해 확인되는 외곽 형태, 2층 전면부 창턱, 라운드 처리된 모서리, 데크영역의 형태, 위치 및 점유비율, 차양의 위치 및 형태, 수직홀 위치 및 형태 등이 모두 공통되며, 일부 꺾임의 차이 정도로는 실질적인 차이가 발생하였다고 볼 수 없다"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F112",
+   "condition": "rounded corners",
+   "court_text": "라운드 처리된 모서리",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상하부 매스를 비틀어 얹은 형태에 관한 부분을 상세히 살피면 일부 미감의 차이가 나타나나 그 전체적인 관념과 느낌이 유사하고, 상부 매스의 조형성은 평면도를 통해 확인되는 외곽 형태, 2층 전면부 창턱, 라운드 처리된 모서리, 데크영역의 형태, 위치 및 점유비율, 차양의 위치 및 형태, 수직홀 위치 및 형태 등이 모두 공통되며, 일부 꺾임의 차이 정도로는 실질적인 차이가 발생하였다고 볼 수 없다"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F114",
+   "condition": "the position and shape of the sunshade canopy",
+   "court_text": "차양의 위치 및 형태",
+   "level": "",
+   "protection": "protected",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상하부 매스를 비틀어 얹은 형태에 관한 부분을 상세히 살피면 일부 미감의 차이가 나타나나 그 전체적인 관념과 느낌이 유사하고, 상부 매스의 조형성은 평면도를 통해 확인되는 외곽 형태, 2층 전면부 창턱, 라운드 처리된 모서리, 데크영역의 형태, 위치 및 점유비율, 차양의 위치 및 형태, 수직홀 위치 및 형태 등이 모두 공통되며, 일부 꺾임의 차이 정도로는 실질적인 차이가 발생하였다고 볼 수 없다"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F116",
+   "condition": "the lower mass projects forward",
+   "court_text": "P 건물은 하부 매스가 앞으로 튀어나온 형태로 건축된 데 비하여, S 건물은 상부 매스가 앞으로 튀어나오도록 조형",
+   "level": "",
+   "protection": "not_decided",
+   "court": "different_minor",
+   "visibility": "정면 사진으로 보임",
+   "quote": "P 건물은 하부 매스가 앞으로 튀어나온 형태로 건축된 데 비하여, S 건물은 상부 매스가 앞으로 튀어나오도록 조형되어 있기는 하나, 이러한 차이는 건축조건에 따라 발생할 수 있는 정도의 차이에 불과하여"
+  },
+  {
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "a": "waveon",
+   "b": "waveon_copy",
+   "id": "F117",
+   "condition": "the bends of the walls",
+   "court_text": "일부 꺾임의 차이",
+   "level": "",
+   "protection": "not_decided",
+   "court": "different_minor",
+   "visibility": "정면 사진으로 보임",
+   "quote": "상하부 매스를 비틀어 얹은 형태에 관한 부분을 상세히 살피면 일부 미감의 차이가 나타나나 그 전체적인 관념과 느낌이 유사하고, 상부 매스의 조형성은 평면도를 통해 확인되는 외곽 형태, 2층 전면부 창턱, 라운드 처리된 모서리, 데크영역의 형태, 위치 및 점유비율, 차양의 위치 및 형태, 수직홀 위치 및 형태 등이 모두 공통되며, 일부 꺾임의 차이 정도로는 실질적인 차이가 발생하였다고 볼 수 없다"
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "olympic_tower",
+   "b": "freedom_2003",
+   "id": "F9",
+   "condition": "a twisting tower",
+   "court_text": "a twisting tower",
+   "level": "L0",
+   "protection": "filtered",
+   "court": "not_compared",
+   "visibility": "정면 사진으로 보임",
+   "quote": "the idea of a twisting tower with a rectangular base and parallel sides is by no means unique."
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "olympic_tower",
+   "b": "freedom_2003",
+   "id": "F11",
+   "condition": "the tower twists on all four sides",
+   "court_text": "the tower twists on all four sides",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "정면 사진으로 보임",
+   "quote": "the number of sides of each tower that twist (the Freedom Tower's two versus Olympic Tower's four); the direction of each tower's twist (the Freedom Tower twists clockwise and Olympic Tower twists counterclockwise); the shape of each tower's ground floor (the Freedom Tower is a parallelogram and Olympic Tower is a square); and the various contrasting details of each tower's entrance and facade."
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "olympic_tower",
+   "b": "freedom_2003",
+   "id": "F12",
+   "condition": "the tower twists counterclockwise",
+   "court_text": "the tower twists counterclockwise",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "정면 사진으로 보임",
+   "quote": "the number of sides of each tower that twist (the Freedom Tower's two versus Olympic Tower's four); the direction of each tower's twist (the Freedom Tower twists clockwise and Olympic Tower twists counterclockwise); the shape of each tower's ground floor (the Freedom Tower is a parallelogram and Olympic Tower is a square); and the various contrasting details of each tower's entrance and facade."
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "olympic_tower",
+   "b": "freedom_2003",
+   "id": "F14",
+   "condition": "an undulating diamond-shaped pattern covering the facade",
+   "court_text": "an undulating diamond-shaped pattern covering the facade",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "similar",
+   "visibility": "정면 사진으로 보임",
+   "quote": "the Freedom Tower's twisting shape and undulating diamond-shaped facade make it substantially similar to Olympic Tower"
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "shine_99",
+   "b": "freedom_2003",
+   "id": "F10",
+   "condition": "two straight parallel sides and two twisting sides",
+   "court_text": "two straight parallel sides and two twisting sides",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "정면 사진으로 보임",
+   "quote": "both towers have two straight parallel walls and two twisting walls."
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "shine_99",
+   "b": "freedom_2003",
+   "id": "F13",
+   "condition": "a square ground floor",
+   "court_text": "a square ground floor",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "다른 면·시점 필요",
+   "quote": "the number of sides of each tower that twist (the Freedom Tower's two versus Olympic Tower's four); the direction of each tower's twist (the Freedom Tower twists clockwise and Olympic Tower twists counterclockwise); the shape of each tower's ground floor (the Freedom Tower is a parallelogram and Olympic Tower is a square); and the various contrasting details of each tower's entrance and facade."
+  },
+  {
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "a": "shine_99",
+   "b": "freedom_2003",
+   "id": "F15",
+   "condition": "four graded setbacks on one side",
+   "court_text": "four graded setbacks on one side",
+   "level": "L3",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "다른 면·시점 필요",
+   "quote": "the other two sides twist and taper as they rise, and one of those sides features four graded setbacks or levels that narrow as the tower rises."
+  },
+  {
+   "case": "Sieger Suarez v. Arquitectonica (S.D. Fla. 2014)",
+   "a": "sieger_design",
+   "b": "arq_design",
+   "id": "F26",
+   "condition": "a flower-shaped building",
+   "court_text": "a flower-shaped building",
+   "level": "L0",
+   "protection": "filtered",
+   "court": "common_idea_level",
+   "visibility": "정면 사진으로 보임",
+   "quote": "The bulging bay windows and rounded corner balconies appear in the same place on every floor and combine to create a smooth, static wave that runs the height of the building.",
+   "enabled": false,
+   "note": "enable after checking the crop of the court figure"
+  },
+  {
+   "case": "Sieger Suarez v. Arquitectonica (S.D. Fla. 2014)",
+   "a": "sieger_design",
+   "b": "arq_design",
+   "id": "F27",
+   "condition": "a wave-like facade",
+   "court_text": "a wave-like facade",
+   "level": "L0",
+   "protection": "filtered",
+   "court": "common_idea_level",
+   "visibility": "정면 사진으로 보임",
+   "quote": "both designs are inspired by the flower shape and the idea of a wave-like",
+   "enabled": false,
+   "note": "enable after checking the crop of the court figure"
+  },
+  {
+   "case": "Sieger Suarez v. Arquitectonica (S.D. Fla. 2014)",
+   "a": "sieger_design",
+   "b": "arq_design",
+   "id": "F28",
+   "condition": "rounded balconies at the four corners",
+   "court_text": "rounded balconies at the four corners",
+   "level": "L3",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "정면 사진으로 보임",
+   "quote": "design limits the balconies to the four corners whereas Defendant's has wraparound balconies.",
+   "enabled": false,
+   "note": "enable after checking the crop of the court figure"
+  },
+  {
+   "case": "Sieger Suarez v. Arquitectonica (S.D. Fla. 2014)",
+   "a": "sieger_design",
+   "b": "arq_design",
+   "id": "F29",
+   "condition": "bulging bay windows at the same place on every floor",
+   "court_text": "bulging bay windows at the same place on every floor",
+   "level": "L2",
+   "protection": "not_decided",
+   "court": "different",
+   "visibility": "정면 사진으로 보임",
+   "quote": "The bulging bay windows and rounded corner balconies appear in the same place on every floor and combine to create a smooth, static wave that runs the height of the building.",
+   "enabled": false,
+   "note": "enable after checking the crop of the court figure"
+  },
+  {
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "a": "humphreys_pl",
+   "b": "humphreys_df",
+   "id": "E086",
+   "condition": "the overall shape, size and exterior appearance of the building",
+   "court": "different",
+   "protection": "not_decided",
+   "level": ""
+  },
+  {
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "a": "humphreys_pl",
+   "b": "humphreys_df",
+   "id": "E083",
+   "condition": "alternating vertical elements on the facade",
+   "court": "not_compared",
+   "protection": "filtered",
+   "level": ""
+  },
+  {
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "a": "humphreys_pl",
+   "b": "humphreys_df",
+   "id": "E085",
+   "condition": "the cornice at the roof line",
+   "court": "not_compared",
+   "protection": "filtered",
+   "level": ""
+  },
+  {
+   "case": "Park v. SOM (complaint, S.D.N.Y. 2017)",
+   "a": "park_model",
+   "b": "park_owtc",
+   "id": "PARK0",
+   "condition": "the overall tower silhouette",
+   "court": "unknown",
+   "protection": "not_decided",
+   "level": "",
+   "enabled": false,
+   "note": "placeholder until the complaint's alleged features are extracted"
+  }
+ ]
 }
