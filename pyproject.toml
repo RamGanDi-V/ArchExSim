@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archexsim"
+version = "0.1.0"
+description = "Condition-aware building facade similarity: evaluation-set workbench and demo"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = [
+  "pillow>=10",
+  "numpy>=1.26",
+  "requests>=2.31",
+  "python-dotenv>=1.0",
+  "gradio>=5",
+]
+
+[project.optional-dependencies]
+# Baseline scorers (CLIP, DINOv2 via transformers; LPIPS, BSD-2)
+scorers = ["torch>=2.2", "torchvision", "transformers>=4.45", "lpips>=0.1.4"]
+# Open-weight editor on GPU (FLUX.2 klein 4B, Apache-2.0). Needs a recent diffusers.
+flux = ["torch>=2.2", "diffusers>=0.36", "transformers>=4.45", "accelerate", "sentencepiece"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

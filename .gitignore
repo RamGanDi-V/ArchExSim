@@ -1,0 +1,19 @@
+# secrets
+.env
+*.env
+!.env.example
+# data and outputs (images are never committed; see data/README.md)
+data/*
+!data/README.md
+!data/anchors.example.csv
+outputs/
+runs/
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.gradio/
