@@ -29,6 +29,7 @@ from .spec import EditSpec, SpecStore, draft_specs, null_spec
 
 EDITOR_ALIASES = {
     "flux": "flux2-klein-4b (Colab GPU)",
+    "flux-or": "flux2-klein-4b (OpenRouter API, eval only)",
     "nanobanana": "openrouter (Nano Banana, eval only)",
     "identity": "identity (test)",
 }

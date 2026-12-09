@@ -66,7 +66,7 @@ never the 8 held-out cases). Each edit cites the court statement it tests:
 | transplant | B gets the plaintiff's version of a feature the court found different | only that score rises |
 | irrelevant / null | weather, light / nothing | scores barely move |
 
-`python -m archexsim.poc.case_whatif edit|qc|score` (notebook `notebooks/poc_case_whatif.ipynb`) writes
+`python -m archexsim.poc.case_whatif draft|edit|qc|score` (same three-model logic as the build: one spec model fits each instruction to the image, two different judge models do QC; editors FLUX.2 klein 4B and Nano Banana 3 through OpenRouter, both `eval_only`) (notebook `notebooks/poc_case_whatif.ipynb`) writes
 `whatif_scores.csv`, `whatif_summary.csv` (target delta, selectivity, target rank, largest |delta| for
 controls) and `report.md`. Read results only as "does the score respond to the feature the court pointed
 at", never as an infringement finding. Input and edited images stay in `<case_dir>/whatif/` (private).

@@ -337,7 +337,7 @@ def test_repo_case_whatif_file_is_valid():
 
 
 def test_case_whatif_edit_score_and_summary(tmp_path):
-    from archexsim.poc.case_whatif import WhatIfStore, cmd_edit, score, summarize
+    from archexsim.poc.case_whatif import WhatIfStore, cmd_draft, cmd_edit, score, summarize
 
     (tmp_path / "c").mkdir()
     Image.new("RGB", (20, 10), (200, 0, 0)).save(tmp_path / "c" / "a.png")
@@ -352,9 +352,16 @@ def test_case_whatif_edit_score_and_summary(tmp_path):
                       "court": "q"},
                      {"id": "N", "case": "c", "base": "B", "kind": "null", "aspect": "null",
                       "target_probes": [], "expect": "flat", "instruction": "same", "court": "-"}]}
-    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])
+    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])  # no spec-model draft yet: only null
     store = WhatIfStore(tmp_path / "c")
+    assert {i.edit_id for i in store.all()} == {"N"}
+    cmd_draft(tmp_path / "c", cfg, probe_cfg, "fake-model",
+              asker=lambda m, img, e: {"instruction": "remove the thing on the left",
+                                       "target_visible": True, "feasible": True, "why_not": ""})
+    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])
     assert {i.edit_id for i in store.all()} == {"R", "N"}
+    r = next(i for i in store.all() if i.edit_id == "R")
+    assert r.instruction.startswith("remove the thing on the left")
     cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])  # finished items are skipped
     assert len(store.path.read_text().splitlines()) == 2
     df = score([PixelMethod()], tmp_path / "c", cfg, probe_cfg)
@@ -366,3 +373,20 @@ def test_case_whatif_edit_score_and_summary(tmp_path):
     s = summarize(df).set_index("edit_id")
     assert s.loc["R", "hit"] and s.loc["R", "target_rank"] == 1.0
     assert s.loc["R", "selectivity"] == 0.5
+
+
+def test_case_whatif_infeasible_draft_is_skipped(tmp_path):
+    from archexsim.poc.case_whatif import WhatIfStore, cmd_draft, cmd_edit, parse_draft
+
+    assert parse_draft('ok {"instruction": "x", "feasible": false, "why_not": "hidden"}')[
+        "feasible"] is False
+    (tmp_path / "c").mkdir()
+    Image.new("RGB", (8, 8)).save(tmp_path / "c" / "b.png")
+    probe_cfg = {"images": {"B": {"files": ["b.png"]}}, "probes": []}
+    cfg = {"edits": [{"id": "R", "case": "c", "base": "B", "kind": "removal", "aspect": "shape",
+                      "target_probes": ["P1"], "expect": "down", "instruction": "x", "court": "q"}]}
+    cmd_draft(tmp_path / "c", cfg, probe_cfg, "m",
+              asker=lambda m, img, e: {"instruction": "x", "target_visible": False,
+                                       "feasible": False, "why_not": "not in view"})
+    cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])
+    assert WhatIfStore(tmp_path / "c").all() == []

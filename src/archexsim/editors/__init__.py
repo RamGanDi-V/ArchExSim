@@ -9,9 +9,18 @@ from .flux2_klein import Flux2KleinEditor
 from .identity import IdentityEditor
 from .openrouter import OpenRouterEditor
 
+
+def _openrouter_flux() -> Editor:
+    import os
+
+    return OpenRouterEditor(model=os.environ.get("ARCHEXSIM_OPENROUTER_FLUX_MODEL",
+                                                 "black-forest-labs/flux.2-klein-4b"))
+
+
 REGISTRY: dict[str, Callable[[], Editor]] = {
     "openrouter (Nano Banana, eval only)": OpenRouterEditor,
     "flux2-klein-4b (Colab GPU)": Flux2KleinEditor,
+    "flux2-klein-4b (OpenRouter API, eval only)": _openrouter_flux,
     "identity (test)": IdentityEditor,
 }
 

@@ -13,7 +13,8 @@ Results answer only "does the score respond to the feature the court named"; the
 infringement finding. Input and edited images stay in the private case folder
 (``<case_dir>/whatif/``): never in the repo, the share bundle or a paper figure.
 
-    python -m archexsim.poc.case_whatif edit  --case-dir <private> --editors flux
+    python -m archexsim.poc.case_whatif draft --case-dir <private>          # spec MLLM fits each instruction to the image
+    python -m archexsim.poc.case_whatif edit  --case-dir <private> --editors flux-or,nanobanana
     python -m archexsim.poc.case_whatif qc    --case-dir <private>
     python -m archexsim.poc.case_whatif score --case-dir <private> --out <RUN_DIR> [--methods ...]
 """
@@ -23,6 +24,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,6 +105,103 @@ def full_instruction(edit: dict) -> str:
     return text + KEEP_REST
 
 
+DRAFT_PROMPT = """You prepare one controlled edit of a building exterior photo for a research test.
+The edit must change exactly one feature of the building in the image and nothing else.
+
+Feature the edit is about (from a court decision, for context only): {court}
+Draft edit instruction: "{instruction}"
+
+Look at the image. Rewrite the instruction so an image-editing model can carry it out on THIS
+photo: name the building part by where it is in the image (left/right/top, which volume), keep it
+one or two sentences, describe only the change. Do not judge similarity or legality.
+Answer only with JSON:
+{{"instruction": "...", "target_visible": true/false, "feasible": true/false, "why_not": "..."}}"""
+
+
+def spec_model() -> str:
+    return os.environ.get("ARCHEXSIM_SPEC_MODEL", "").strip()
+
+
+class DraftStore:
+    """``<case_dir>/whatif/specs.jsonl``: the spec model's version of each instruction."""
+
+    def __init__(self, case_dir: Path):
+        self.path = whatif_dir(case_dir) / "specs.jsonl"
+
+    def all(self) -> dict[str, dict]:
+        if not self.path.exists():
+            return {}
+        out = {}
+        for line in self.path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                d = json.loads(line)
+                out[d["edit_id"]] = d
+        return out
+
+    def append(self, d: dict) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False) + "\n")
+
+
+def parse_draft(text: str) -> dict:
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError(f"no JSON in spec model answer: {text[:200]!r}")
+    d = json.loads(m.group(0))
+    return {"instruction": str(d.get("instruction", "")).strip(),
+            "target_visible": bool(d.get("target_visible", True)),
+            "feasible": bool(d.get("feasible", True)), "why_not": str(d.get("why_not", ""))}
+
+
+def ask_spec_model(model: str, image: Image.Image, edit: dict, timeout: int = 180) -> dict:
+    import requests
+
+    from ..imageutils import to_data_url
+    from .spec import CHAT_URL
+
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("OPENROUTER_API_KEY is not set (use Colab Secrets).")
+    content = [{"type": "text", "text": DRAFT_PROMPT.format(court=edit["court"],
+                                                            instruction=edit["instruction"])},
+               {"type": "image_url", "image_url": {"url": to_data_url(image, "JPEG")}}]
+    r = requests.post(CHAT_URL, headers={"Authorization": f"Bearer {key}",
+                                         "X-Title": "ArchExSim what-if specs"},
+                      json={"model": model, "messages": [{"role": "user", "content": content}],
+                            "temperature": 0}, timeout=timeout)
+    if r.status_code != 200:
+        raise RuntimeError(f"OpenRouter error {r.status_code}: {r.text[:300]}")
+    return parse_draft(r.json()["choices"][0]["message"]["content"] or "")
+
+
+def cmd_draft(case_dir: Path, cfg: dict, probe_cfg: dict, model: str, redo: bool = False,
+              asker=ask_spec_model) -> None:
+    store = DraftStore(case_dir)
+    have = store.all()
+    edits = [e for e in cfg["edits"] if e["kind"] != "null" and (redo or e["id"] not in have)]
+    bases = _base_images(case_dir, probe_cfg, {e["base"] for e in edits})
+    for e in edits:
+        if e["base"] not in bases:
+            continue
+        try:
+            d = asker(model, bases[e["base"]], e)
+        except Exception as ex:  # keep going
+            print(f"[whatif-draft] {e['id']}: {ex}")
+            continue
+        store.append({"edit_id": e["id"], "drafted_by": model, "original": e["instruction"], **d})
+        flag = "" if d["feasible"] and d["target_visible"] else f"  !! not feasible: {d['why_not']}"
+        print(f"[whatif-draft] {e['id']}: {d['instruction']}{flag}")
+
+
+def resolve_instruction(edit: dict, drafts: dict[str, dict]) -> tuple[str, str]:
+    """(instruction to send, who wrote it). The spec model's version wins when it exists."""
+    d = drafts.get(edit["id"])
+    if d and d.get("instruction"):
+        return full_instruction({**edit, "instruction": d["instruction"]}), d["drafted_by"]
+    return full_instruction(edit), "config"
+
+
 def _base_images(case_dir: Path, probe_cfg: dict, keys: set[str]) -> dict[str, Image.Image]:
     from .run import load_case_image
 
@@ -115,10 +215,11 @@ def _base_images(case_dir: Path, probe_cfg: dict, keys: set[str]) -> dict[str, I
 
 
 def cmd_edit(case_dir: Path, cfg: dict, probe_cfg: dict, editors: list[str],
-             only: list[str] | None = None) -> None:
+             only: list[str] | None = None, require_draft: bool = True) -> None:
     from ..editors import get_editor
 
     store = WhatIfStore(case_dir)
+    drafts = DraftStore(case_dir).all()
     done = {(i.edit_id, i.editor) for i in store.all()}
     edits = [e for e in cfg["edits"] if not only or e["id"] in only]
     bases = _base_images(case_dir, probe_cfg, {e["base"] for e in edits})
@@ -127,8 +228,16 @@ def cmd_edit(case_dir: Path, cfg: dict, probe_cfg: dict, editors: list[str],
         for e in edits:
             if (e["id"], ed) in done or e["base"] not in bases:
                 continue
+            d = drafts.get(e["id"])
+            if e["kind"] != "null":
+                if d is None and require_draft:
+                    print(f"[whatif] skip {e['id']}: no spec-model draft (run the draft step)")
+                    continue
+                if d is not None and not (d["feasible"] and d["target_visible"]):
+                    print(f"[whatif] skip {e['id']}: spec model says not feasible: {d['why_not']}")
+                    continue
             seed = stable_seed("whatif", e["id"], ed)
-            instr = full_instruction(e)
+            instr, _ = resolve_instruction(e, drafts)
             try:
                 res = editor.edit(bases[e["base"]], instr, seed=seed)
             except Exception as ex:  # keep going; report at the end
@@ -271,7 +380,7 @@ def report(out: Path, df: pd.DataFrame, summ: pd.DataFrame, cfg: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("step", choices=["edit", "qc", "score"])
+    ap.add_argument("step", choices=["draft", "edit", "qc", "score"])
     ap.add_argument("--case-dir", type=Path, required=True)
     ap.add_argument("--config", type=Path, default=Path("poc/case_whatif.json"))
     ap.add_argument("--editors", default="flux", help="comma list of: " + ",".join(EDITOR_ALIASES))
@@ -280,16 +389,29 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--drop-failed-qc", action="store_true")
+    ap.add_argument("--model", default=spec_model(),
+                    help="spec model (OpenRouter id) for the draft step, or env ARCHEXSIM_SPEC_MODEL")
+    ap.add_argument("--no-draft-needed", action="store_true",
+                    help="edit with the config instructions when no spec-model draft exists")
     a = ap.parse_args()
     cfg = load_config(a.config)
     probe_cfg = json.loads(Path(cfg.get("probe_file", "poc/case_probe.json")).read_text("utf-8"))
-    if a.step == "edit":
+    if a.step == "draft":
+        if not a.model:
+            raise SystemExit("set --model or ARCHEXSIM_SPEC_MODEL (an OpenRouter vision model id)")
+        cmd_draft(a.case_dir, cfg, probe_cfg, a.model, redo=a.redo)
+    elif a.step == "edit":
         eds = [e.strip() for e in a.editors.split(",") if e.strip()]
         unknown = set(eds) - set(EDITOR_ALIASES)
         if unknown:
             raise SystemExit(f"unknown editors {unknown}; choose from {list(EDITOR_ALIASES)}")
-        cmd_edit(a.case_dir, cfg, probe_cfg, eds, [x for x in a.only.split(",") if x] or None)
+        cmd_edit(a.case_dir, cfg, probe_cfg, eds, [x for x in a.only.split(",") if x] or None,
+                 require_draft=not a.no_draft_needed)
     elif a.step == "qc":
+        from ..qc import judge_models
+
+        if len(set(judge_models())) < 2:
+            raise SystemExit("set ARCHEXSIM_QC_JUDGES to two different vision MLLMs (OpenRouter ids)")
         cmd_qc(a.case_dir, cfg, probe_cfg, redo=a.redo)
     else:
         from .embedders import ALL_METHODS, build_methods
@@ -305,6 +427,22 @@ def main() -> None:
         if df.empty:
             raise SystemExit("no what-if edits to score: run the edit step first")
         df.drop(columns=["a"]).to_csv(a.out / "whatif_scores.csv", index=False)
+        drafts = DraftStore(a.case_dir).all()
+        pd.DataFrame([{"edit_id": e["id"], "kind": e["kind"], "court": e["court"],
+                       "config_instruction": e["instruction"],
+                       "sent_instruction": resolve_instruction(e, drafts)[0],
+                       "drafted_by": resolve_instruction(e, drafts)[1],
+                       **{k: drafts.get(e["id"], {}).get(k, "") for k in
+                          ("feasible", "target_visible", "why_not")}}
+                      for e in cfg["edits"]]).to_csv(a.out / "whatif_specs.csv", index=False)
+        items = WhatIfStore(a.case_dir).all()
+        pd.DataFrame([{"edit_id": i.edit_id, "editor": i.editor, "model_id": i.model_id,
+                       "seed": i.seed, "usage_restriction": i.usage_restriction,
+                       "qc": qc_verdict(i.qc, next(e["aspect"] for e in cfg["edits"]
+                                                   if e["id"] == i.edit_id)) if i.qc else "unchecked",
+                       "judges": json.dumps(i.qc.get("judges", {}), ensure_ascii=False)}
+                      for i in items if any(e["id"] == i.edit_id for e in cfg["edits"])]
+                     ).to_csv(a.out / "whatif_items.csv", index=False)
         summ = summarize(df)
         summ.to_csv(a.out / "whatif_summary.csv", index=False)
         report(a.out, df, summ, cfg)
