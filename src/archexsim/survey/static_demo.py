@@ -117,8 +117,8 @@ def build_static(out: Path, seed: int = 20261209, long_side: int = 800) -> Path:
                   "text-align:center;padding:6px 12px;font-size:.9rem}</style>")
     html = html.replace('<link rel="stylesheet" href="/static/style.css">', head_extra)
     html = html.replace("<title>Survey</title>", "<title>Facade survey demo</title>")
-    html = html.replace("<header>", '<div class="demo-flag">Demo: no data is collected. '
-                        "Answers stay in this page and are gone when you close it.</div>\n<header>")
+    html = html.replace('<header class="top">', '<div class="demo-flag">Demo: no data is collected. '
+                        "Answers stay in this page and are gone when you close it.</div>\n<header class=\"top\">")
     html = html.replace('<script src="/static/survey.js"></script>',
                         f"<script>window.SURVEY_DEMO={data};</script>\n<script>{LOCAL_API}</script>\n<script>{js}</script>")
     html = html.replace('<meta name="referrer" content="no-referrer">',

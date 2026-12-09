@@ -8,80 +8,103 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header><span id="brand"></span><span id="progress-label"></span></header>
-<div class="progress"><div id="bar"></div></div>
+<header class="top">
+  <div class="top-in">
+    <span id="brand" class="brand"></span>
+    <span id="progress-label" class="plabel"></span>
+  </div>
+  <div class="progress"><div id="bar"></div></div>
+</header>
+
 <main>
   <!-- 1. information and consent -->
-  <section id="s-consent" hidden>
+  <section id="s-consent" class="page narrow" hidden>
     <article id="consent-text" class="prose"></article>
-    <label class="agree"><input type="checkbox" id="agree"> I have read the information above and agree to take part.</label>
-    <button id="to-background" disabled>Continue</button>
+    <label class="agree" for="agree">
+      <input type="checkbox" id="agree">
+      <span>I have read the information above and agree to take part.</span>
+    </label>
+    <div class="actions"><button id="to-background" class="primary" disabled>Continue</button></div>
   </section>
 
   <!-- 2. background (optional) -->
-  <section id="s-background" hidden>
-    <h1>About you <span class="muted">(optional)</span></h1>
-    <p class="muted">Both questions are optional. No other personal information is asked.</p>
-    <label for="role">Your role</label>
-    <select id="role"></select>
-    <label for="experience">Years of professional experience</label>
-    <select id="experience"></select>
-    <div class="intro">
-      <h2>How it works</h2>
-      <p>Each screen shows a <strong>reference</strong> facade in the middle and two candidates, <strong>A</strong> and <strong>B</strong>.
-         For each sentence below the images, choose the candidate that is more similar to the reference <em>in that aspect only</em>,
-         or <strong>Can't tell</strong>. Click an image to enlarge all three. You cannot go back.</p>
-      <p>The first <span id="n-practice">2</span> screens are practice and are not counted.</p>
+  <section id="s-background" class="page narrow" hidden>
+    <h1>Two optional questions</h1>
+    <p class="lead">They help us compare groups. Skip either one if you prefer.</p>
+    <fieldset>
+      <legend>Your role</legend>
+      <div id="role" class="chips"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Years of professional experience</legend>
+      <div id="experience" class="chips"></div>
+    </fieldset>
+    <div class="howto">
+      <h2>How each screen works</h2>
+      <div class="howto-fig" aria-hidden="true">
+        <span class="mini">A</span><span class="mini ref">Ref.</span><span class="mini">B</span>
+        <span class="mini-btn">A</span><span class="mini-btn ghost">Can't tell</span><span class="mini-btn">B</span>
+      </div>
+      <p>The <strong>reference</strong> sits in the middle, candidates <strong>A</strong> and <strong>B</strong> on either side.
+         Each sentence below the images names one aspect. Pick the candidate closer to the reference <em>in that aspect only</em>,
+         or <strong>Can't tell</strong>. Click any image to enlarge all three. There is no going back.</p>
+      <p class="muted">The first <span id="n-practice">2</span> screens are practice and are not counted.</p>
     </div>
-    <button id="start">Start practice</button>
+    <div class="actions"><button id="start" class="primary">Start practice</button></div>
   </section>
 
   <!-- 3/4. trial screen -->
-  <section id="s-trial" hidden>
-    <div id="practice-banner" class="banner" hidden>Practice screen - not counted</div>
-    <div class="triplet" id="triplet">
-      <figure><img id="img-left" alt="Candidate A"><figcaption>A</figcaption></figure>
-      <figure class="ref"><img id="img-ref" alt="Reference"><figcaption>Reference</figcaption></figure>
-      <figure><img id="img-right" alt="Candidate B"><figcaption>B</figcaption></figure>
+  <section id="s-trial" class="trial" hidden>
+    <div id="practice-banner" class="banner" hidden>Practice screen, not counted</div>
+    <div class="cols triplet" id="triplet" title="Click to enlarge">
+      <figure class="cand"><span class="tag">A</span><img id="img-left" alt="Candidate A"></figure>
+      <figure class="ref"><span class="tag ref-tag">Reference</span><img id="img-ref" alt="Reference"></figure>
+      <figure class="cand"><span class="tag">B</span><img id="img-right" alt="Candidate B"></figure>
     </div>
     <p class="row-question" id="row-question"></p>
-    <table class="rows">
-      <thead><tr><th>Aspect</th><th>A</th><th>B</th><th>Can't tell</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <div class="nav"><button id="next" disabled>Next</button></div>
+    <div id="rows" class="rows"></div>
   </section>
 
   <!-- practice finished -->
-  <section id="s-interlude" hidden>
+  <section id="s-interlude" class="page narrow center" hidden>
+    <div class="seal" aria-hidden="true">&#10003;</div>
     <h1>Practice finished</h1>
-    <p>The main part starts now. From here on every answer counts.</p>
-    <button id="to-main">Start main part</button>
+    <p class="lead">The main part starts now. From here on every answer counts.</p>
+    <div class="actions center"><button id="to-main" class="primary">Start main part</button></div>
   </section>
 
   <!-- 5. end -->
-  <section id="s-done" hidden>
+  <section id="s-done" class="page narrow center" hidden>
+    <div class="seal" aria-hidden="true">&#10003;</div>
     <h1>Thank you</h1>
-    <p id="done-message"></p>
-    <p id="code-wrap" hidden>Completion code: <code id="code"></code></p>
-    <p id="demo-summary" class="intro" hidden></p>
+    <p id="done-message" class="lead"></p>
+    <p id="code-wrap" class="code" hidden>Completion code <code id="code"></code></p>
+    <p id="demo-summary" class="note" hidden></p>
   </section>
 
-  <section id="s-already" hidden>
+  <section id="s-already" class="page narrow center" hidden>
     <h1>Already completed</h1>
-    <p>This browser has already completed the survey. Thank you.</p>
+    <p class="lead">This browser has already completed the survey. Thank you.</p>
   </section>
 
   <p id="error" class="error" hidden></p>
 </main>
 
-<div id="zoom" class="zoom" hidden>
-  <div class="zoom-grid">
-    <figure><img id="z-left" alt="A enlarged"><figcaption>A</figcaption></figure>
-    <figure class="ref"><img id="z-ref" alt="Reference enlarged"><figcaption>Reference</figcaption></figure>
-    <figure><img id="z-right" alt="B enlarged"><figcaption>B</figcaption></figure>
+<footer id="trial-bar" class="bar" hidden>
+  <div class="bar-in">
+    <span class="keys">Keys: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> answer the highlighted row, <kbd>Enter</kbd> next</span>
+    <span id="remaining" class="remaining"></span>
+    <button id="next" class="primary" disabled>Next</button>
   </div>
-  <p class="muted">Click anywhere or press Esc to close</p>
+</footer>
+
+<div id="zoom" class="zoom" hidden>
+  <div class="cols zoom-grid">
+    <figure><span class="tag">A</span><img id="z-left" alt="A enlarged"></figure>
+    <figure class="ref"><span class="tag ref-tag">Reference</span><img id="z-ref" alt="Reference enlarged"></figure>
+    <figure><span class="tag">B</span><img id="z-right" alt="B enlarged"></figure>
+  </div>
+  <p class="zoom-hint">Click anywhere or press Esc to close</p>
 </div>
 <script src="/static/survey.js"></script>
 </body>
