@@ -37,3 +37,20 @@ None of these cases is among the 8 held-out validation cases.
 Seeds are derived from (anchor, aspect, editor); `run` writes `env.txt` (pip freeze, GPU) and
 `args.json` next to the results. Record the OpenRouter model ids you used (spec drafting,
 QC judges) in the run notes: they are read from environment variables.
+
+## Sharing progress and results
+
+Each notebook step runs through `archexsim.poc.share.run_logged`, which shows the output and
+appends it (keys redacted) to `<ROOT>/logs/<step>.log`. The last cell of each notebook runs
+`python -m archexsim.poc.share` and downloads `poc_bundle_<time>.zip`:
+
+| In the bundle | Why |
+|---|---|
+| `STATUS.md` | anchors, specs reviewed/changed, edits and QC per editor x aspect, runs, recent errors |
+| `run_<time>/` | report.md, summary/per-aspect/level-gap CSVs, case_probe.csv, env.txt, args.json |
+| `data/` | specs, reviewed spec sheet, PoC items, pairs.jsonl (QC answers), anchors.csv |
+| `logs/` | every step's output |
+| `sheets/<anchor>.jpg` | small contact sheet per anchor (anchor, null, 5 edits per editor, QC colour) |
+
+Never in the bundle: full-size images, case-law images, keys. Drop the zip into the project
+thread so the collaborator (or Claude) can read the whole state without Drive access.

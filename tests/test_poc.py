@@ -205,3 +205,33 @@ def test_build_methods_names():
     assert [m.uses_condition for m in ms] == [False, True, False, True, False, True, True, False]
     with pytest.raises(KeyError):
         build_methods(["nope"])
+
+
+def test_share_bundle_and_logs(tmp_path):
+    import sys
+    import zipfile
+
+    from archexsim.poc.share import bundle, redact, run_logged, status_md
+
+    data = tmp_path / "data"
+    _setup_data(data, n_anchor=1)
+    cmd_edit(data, ["identity"])
+    fake_key = "sk-or-" + "x" * 30
+    code = run_logged([sys.executable, "-c", f"print('key={fake_key}'); print('step ok')"],
+                      tmp_path / "logs" / "1_test.log")
+    assert code == 0
+    log = (tmp_path / "logs" / "1_test.log").read_text()
+    assert "step ok" in log and fake_key not in log and "[REDACTED]" in log
+    run = tmp_path / "runs" / "r1"
+    run.mkdir(parents=True)
+    (run / "report.md").write_text("# report")
+    (run / "summary.csv").write_text("a,b\n1,2\n")
+    (run / "big.png").write_bytes(b"not text")
+    st = status_md(tmp_path, data)
+    assert "1/0/0" not in st and "0/0/1" in st and "r1" in st
+    z = bundle(tmp_path, data)
+    names = zipfile.ZipFile(z).namelist()
+    assert "STATUS.md" in names and "run_r1/report.md" in names and "logs/1_test.log" in names
+    assert "sheets/a0.jpg" in names and "data/specs.jsonl" in names
+    assert not any(n.endswith(".png") for n in names)
+    assert redact("Bearer abcdefghijklmnopqrstuvwxyz123") == "[REDACTED]"
