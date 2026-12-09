@@ -392,3 +392,11 @@ def test_case_whatif_infeasible_draft_is_skipped(tmp_path):
                                        "feasible": False, "why_not": "not in view"})
     cmd_edit(tmp_path / "c", cfg, probe_cfg, ["identity"])
     assert WhatIfStore(tmp_path / "c").all() == []
+
+
+def test_nearest_aspect_ratio():
+    from archexsim.editors.openrouter import nearest_aspect_ratio
+
+    assert nearest_aspect_ratio((1600, 900)) == "16:9"
+    assert nearest_aspect_ratio((1000, 1000)) == "1:1"
+    assert nearest_aspect_ratio((600, 1500)) == "2:3" or nearest_aspect_ratio((600, 1500)) == "9:16"

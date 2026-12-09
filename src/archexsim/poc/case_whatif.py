@@ -340,6 +340,10 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     out = []
     for (m, eid, ed), g in df.groupby(["method", "edit_id", "editor"], sort=False):
         kind, expect = g.kind.iloc[0], g.expect.iloc[0]
+        if "a" in g and g.is_target.any():
+            # compare only within the same reference image A as the target: probes against a
+            # different plaintiff work (e.g. Shine '99 vs Olympic Tower) are another pair
+            g = g[g.a.isin(set(g[g.is_target].a))]
         row = dict(method=m, edit_id=eid, editor=ed, kind=kind, expect=expect, qc=g.qc.iloc[0],
                    n_probes=len(g), max_abs_delta=float(g.delta.abs().max()))
         tg, ot = g[g.is_target], g[~g.is_target]
@@ -443,7 +447,7 @@ def main() -> None:
         df = score(methods, a.case_dir, cfg, probe_cfg, include_failed_qc=not a.drop_failed_qc)
         if df.empty:
             raise SystemExit("no what-if edits to score: run the edit step first")
-        df.drop(columns=["a"]).to_csv(a.out / "whatif_scores.csv", index=False)
+        df.to_csv(a.out / "whatif_scores.csv", index=False)
         drafts = DraftStore(a.case_dir).all()
         pd.DataFrame([{"edit_id": e["id"], "kind": e["kind"], "court": e["court"],
                        "config_instruction": e["instruction"],
