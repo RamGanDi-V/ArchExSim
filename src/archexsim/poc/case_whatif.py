@@ -288,6 +288,17 @@ def score(methods, case_dir: Path, cfg: dict, probe_cfg: dict,
         for p in probes:
             if p["b"] == it.base and p["a"] in images:
                 tasks.append((it, p, verdict))
+    # Baseline for an edit = the SAME editor's null edit of the same image when it exists: a
+    # regenerated "unchanged" image already moves scores (resampling, color shifts), and that
+    # drift must not be credited to the edit. Null edits themselves are compared to the original.
+    null_of = {(it.base, it.editor): f"W:{it.edit_id}:{it.editor}" for it in items
+               if edits[it.edit_id]["kind"] == "null" and f"W:{it.edit_id}:{it.editor}" in images}
+
+    def baseline(it, p):
+        if edits[it.edit_id]["kind"] != "null" and (it.base, it.editor) in null_of:
+            return null_of[(it.base, it.editor)], "null_edit"
+        return p["b"], "original"
+
     conds = {p["id"] + "|" + p["a"]: p["condition"] for _, p, _ in tasks}
     rows = []
     for m in methods:
@@ -295,17 +306,21 @@ def score(methods, case_dir: Path, cfg: dict, probe_cfg: dict,
         needed = set()
         for it, p, _ in tasks:
             cid = p["id"] + "|" + p["a"]
-            needed |= {(p["a"], cid), (p["b"], cid), (f"W:{it.edit_id}:{it.editor}", cid)}
+            needed |= {(p["a"], cid), (p["b"], cid), (f"W:{it.edit_id}:{it.editor}", cid),
+                       (baseline(it, p)[0], cid)}
         m.prepare(needed)
         for it, p, verdict in tasks:
             e, cid = edits[it.edit_id], p["id"] + "|" + p["a"]
-            before = m.sim(p["a"], p["b"], cid)
+            base_img, base_kind = baseline(it, p)
+            before = m.sim(p["a"], base_img, cid)
+            before_original = m.sim(p["a"], p["b"], cid)
             after = m.sim(p["a"], f"W:{it.edit_id}:{it.editor}", cid)
             rows.append(dict(method=m.name, uses_condition=m.uses_condition, case=e["case"],
                              edit_id=e["id"], kind=e["kind"], editor=it.editor, qc=verdict,
                              usage_restriction=it.usage_restriction, a=p["a"], probe=p["id"],
                              condition=p["condition"], court=p["court"],
                              is_target=p["id"] in e.get("target_probes", []), expect=e["expect"],
+                             baseline=base_kind, before_original=before_original,
                              before=before, after=after, delta=after - before))
         m.unload()
     return pd.DataFrame(rows)
@@ -355,7 +370,9 @@ def report(out: Path, df: pd.DataFrame, summ: pd.DataFrame, cfg: dict) -> str:
              "Qualitative check, not an infringement finding: does the conditioned score respond "
              "to the feature the court pointed at? selectivity > 0 = the target moved more than "
              "the other conditions, in the expected direction. Condition-blind methods give "
-             "selectivity 0 by construction.", ""]
+             "selectivity 0 by construction. delta is measured against the same editor's null "
+             "edit when there is one (column baseline), so regeneration drift is not counted; "
+             "the null-edit rows themselves show that drift against the original image.", ""]
     if len(summ):
         tgt = summ[summ.kind.isin(["removal", "transplant"])]
         if len(tgt):

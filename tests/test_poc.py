@@ -366,6 +366,8 @@ def test_case_whatif_edit_score_and_summary(tmp_path):
     assert len(store.path.read_text().splitlines()) == 2
     df = score([PixelMethod()], tmp_path / "c", cfg, probe_cfg)
     assert len(df) == 4 and np.allclose(df.delta, 0)  # identity edit: nothing moves
+    assert set(df[df.edit_id == "R"].baseline) == {"null_edit"}
+    assert set(df[df.edit_id == "N"].baseline) == {"original"}
     s = summarize(df).set_index("edit_id")
     assert s.loc["R", "selectivity"] == 0 and not s.loc["R", "hit"]
     # a method whose target score drops while the other stays: selectivity > 0, rank 1
