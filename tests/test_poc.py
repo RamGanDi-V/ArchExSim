@@ -265,3 +265,13 @@ def test_features_handles_tensor_and_model_output():
     assert _features(out, model, "visual_projection").tolist() == [[4.0, 5.0]]
     siglip = SimpleNamespace(config=SimpleNamespace())
     assert _features(out, siglip, "visual_projection").tolist() == [[4.0, 5.0]]
+
+
+def test_report_with_case_probe_only(tmp_path):
+    empty = pd.DataFrame(columns=["method", "editor", "level", "metric", "aspect", "mean",
+                                  "ci_lo", "ci_hi", "n"])
+    case = pd.DataFrame([dict(method="clip", id="C28", condition="c", court="similar",
+                              score=0.8, rank_in_pair=1.0)])
+    qc = pd.DataFrame(columns=["editor", "aspect", "verdict", "changed_aspects"])
+    text = report(tmp_path, qc, empty, pd.DataFrame(), empty, case)
+    assert "Case-law probe" in text and (tmp_path / "report.md").exists()

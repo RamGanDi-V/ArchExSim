@@ -252,9 +252,13 @@ def main() -> None:
         case = case_probe(build_methods([m.name for m in methods]), a.case_dir, a.case_probe)
         case.to_csv(a.out / "case_probe.csv", index=False)
     if scores.empty:
-        print("[run] no PoC pairs to score")
-        if case is not None:
-            print(case.to_string())
+        print("[run] no PoC pairs yet: writing a report with the case-law probe only")
+        empty = pd.DataFrame(columns=["method", "editor", "level", "metric", "aspect", "mean",
+                                      "ci_lo", "ci_hi", "n"])
+        report(a.out, qc if len(qc) else pd.DataFrame(columns=["editor", "aspect", "verdict",
+                                                               "changed_aspects"]),
+               empty, pd.DataFrame(), empty, case)
+        print(f"[run] report -> {a.out / 'report.md'}")
         return
     scores.drop(columns=["a", "b"]).to_csv(a.out / "scores.csv", index=False)
     comp = comparisons(scores, passed)
