@@ -18,6 +18,7 @@ A job file:
       "ref": "main",                    # git branch/tag/commit to run (optional)
       "extras": "scorers",              # pip extras to install (optional)
       "pip": ["open_clip_torch"],       # extra pip packages (optional)
+      "install": true,                  # false skips pip install (optional)
       "timeout_s": 3600,                # optional
       "env": {"FOO": "bar"}            # optional, never put secrets here
     }
@@ -86,6 +87,8 @@ def prepare(job: dict, log) -> None:
     if sh(["git", "-C", str(REPO), "checkout", "-q", "--detach", f"origin/{ref}"], log):
         if sh(["git", "-C", str(REPO), "checkout", "-q", "--detach", ref], log):
             raise RuntimeError(f"git checkout {ref} failed")
+    if job.get("install") is False:  # skip pip (already installed, or no pip locally)
+        return
     extras = job.get("extras")
     spec = f".[{extras}]" if extras else "."
     if sh([sys.executable, "-m", "pip", "install", "-q", "-e", spec], log, cwd=REPO):
@@ -116,7 +119,10 @@ def run_job(path: Path) -> None:
                    "ARCHEXSIM_RESULT_DIR": str(out_dir), "PYTHONUNBUFFERED": "1"}
             log.write(f"\n=== {now()} run: {job['cmd']}\n")
             log.flush()
-            proc = subprocess.run(shlex.split(job["cmd"]), cwd=REPO, env=env, stdout=log,
+            argv = shlex.split(job["cmd"])
+            if argv and argv[0] in ("python", "python3"):
+                argv[0] = sys.executable  # same interpreter (and packages) as the runner
+            proc = subprocess.run(argv, cwd=REPO, env=env, stdout=log,
                                   stderr=subprocess.STDOUT, timeout=job.get("timeout_s"))
             status["exit_code"] = proc.returncode
             state = "done" if proc.returncode == 0 else "failed"
