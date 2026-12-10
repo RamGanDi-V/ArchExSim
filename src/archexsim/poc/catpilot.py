@@ -317,6 +317,7 @@ def deltas(scores: pd.DataFrame) -> pd.DataFrame:
     null = scores[scores.other == "null"].set_index(keys).score.rename("s_null")
     d = scores[scores.other != "null"].join(null, on=keys)
     d["delta"] = d.s_null - d.score
+    d = d.dropna(subset=["delta"])  # no null edit for that anchor/editor: no baseline
     return d.rename(columns={"cond_aspect": "cond", "other": "edit"})
 
 
@@ -370,7 +371,8 @@ def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
     write_env(out)
     specs, items, images, qc, passed = collect(data_dir, include_unchecked)
     qc.to_csv(out / "qc_table.csv", index=False)
-    items = [i for i in items if (i.anchor_id, i.editor, i.aspect) in passed]
+    # the null edit is the drift baseline: keep it even when a judge flags drift (logged in qc_table)
+    items = [i for i in items if (i.anchor_id, i.editor, i.aspect) in passed or i.aspect == "null"]
     if not items:
         raise SystemExit("no edits passed QC")
     conds, todo = plan(specs, items, levels)
