@@ -318,14 +318,14 @@ def deltas(scores: pd.DataFrame) -> pd.DataFrame:
     d = scores[scores.other != "null"].join(null, on=keys)
     d["delta"] = d.s_null - d.score
     d = d.dropna(subset=["delta"])  # no null edit for that anchor/editor: no baseline
-    return d.rename(columns={"cond_aspect": "cond", "other": "edit"})
+    return d.rename(columns={"other": "edit"})
 
 
 def edit_metrics(d: pd.DataFrame) -> pd.DataFrame:
     """Per (method, editor, level, anchor, edited aspect k)."""
     out = []
     for (m, ed, lv, an, k), g in d.groupby(["method", "editor", "level", "anchor_id", "edit"]):
-        by = dict(zip(g.cond, g.delta))
+        by = dict(zip(g.cond_aspect, g.delta))
         if k not in by:
             continue
         cat = k.split(":")[0]
@@ -342,6 +342,12 @@ def edit_metrics(d: pd.DataFrame) -> pd.DataFrame:
             row["within_selectivity"] = tgt - by[sib]
         out.append(row)
     return pd.DataFrame(out)
+
+
+def _hit(x: pd.Series) -> float:
+    """Share > 0, ties count half (0.5 = condition-blind)."""
+    x = x.dropna()
+    return float(((x > 1e-6) + 0.5 * (x.abs() <= 1e-6)).mean()) if len(x) else np.nan
 
 
 def summarize_metrics(em: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
@@ -383,8 +389,7 @@ def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
     summ = summarize_metrics(em)
     summ.to_csv(out / "summary.csv", index=False)
     per_cat = em.groupby(["method", "level", "category"]).agg(
-        n=("edit", "size"), hit_across=("selectivity", lambda x: float((x > 1e-6).mean())),
-        hit_within=("within_selectivity", lambda x: float((x.dropna() > 1e-6).mean()) if x.notna().any() else np.nan),
+        n=("edit", "size"), hit_across=("selectivity", _hit), hit_within=("within_selectivity", _hit),
         mean_target_rank=("target_rank", "mean")).reset_index()
     per_cat.to_csv(out / "per_category.csv", index=False)
     write_report(out, data_dir, specs, qc, summ, per_cat, methods, levels)

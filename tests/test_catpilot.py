@@ -11,7 +11,7 @@ def _scores(oracle: bool) -> pd.DataFrame:
     rows = []
     for an in ("x", "y"):
         for j in CAT_ASPECTS:
-            rows.append(dict(method="m", editor="flux", level="L2", anchor_id=an, cond_aspect=j,
+            rows.append(dict(method="m", editor="flux", level="L2", anchor_id=an, cond_aspect=j, cond=f"{an}|{j}",
                              other="null", score=0.95))
             for k in CAT_ASPECTS:
                 if not oracle:
@@ -23,7 +23,7 @@ def _scores(oracle: bool) -> pd.DataFrame:
                 else:
                     s = 0.94
                 rows.append(dict(method="m", editor="flux", level="L2", anchor_id=an, cond_aspect=j,
-                                 other=k, score=s))
+                                 cond=f"{an}|{j}", other=k, score=s))
     return pd.DataFrame(rows)
 
 
