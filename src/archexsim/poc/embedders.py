@@ -363,6 +363,10 @@ def _teacher(mode: str, model: str | None = None) -> Method:
     ``teacher-route@<openrouter id>`` picks another teacher)."""
     from ..condenc.teacher import TeacherRoute
 
+    if mode == "ask":
+        from ..condenc.teacher import TeacherAsk
+
+        return TeacherAsk(model=model)
     return TeacherRoute(mode, model=model)
 
 
@@ -374,10 +378,11 @@ def build_methods(names: Iterable[str]) -> list[Method]:
         "qwen3vlemb": lambda: Qwen3VLEmb(), "qwen3vlemb-nocond": lambda: Qwen3VLEmb(False),
         "condenc": _condenc,
         "teacher-route": lambda: _teacher("route"), "teacher-blind": lambda: _teacher("blind"),
+        "teacher-ask": lambda: _teacher("ask"),
     }
     out = []
     for n in names:
-        if n.startswith(("teacher-route@", "teacher-blind@")):
+        if n.startswith(("teacher-route@", "teacher-blind@", "teacher-ask@")):
             mode, model = n[len("teacher-"):].split("@", 1)
             out.append(_teacher(mode, model))
             continue

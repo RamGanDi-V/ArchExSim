@@ -57,3 +57,30 @@ def test_draft_parses_answer(monkeypatch):
     assert [s.aspect for s in specs] == ["openings:a"]
     assert specs[0].target == "windows / arrangement" and specs[0].reviewed_by == "auto-pilot"
     assert "Keep everything else identical" in specs[0].full_instruction()
+
+
+def test_teacher_ask_is_condition_specific(tmp_path):
+    import numpy as np
+    from PIL import Image
+
+    from archexsim.condenc.teacher import TeacherAsk
+
+    vocab = {}
+
+    def embed(texts):
+        out = []
+        for t in texts:
+            v = np.zeros(16); v[vocab.setdefault(t, len(vocab)) % 16] = 1.0; out.append(v)
+        return np.array(out)
+
+    # describes the window only in image "b" differently; the roof is the same everywhere
+    def describe(jpeg, cond):
+        return "arched windows" if "window" in cond and jpeg == SIZES["b"] else f"same {cond}"
+
+    imgs = {"a": Image.new("RGB", (64, 48), "white"), "b": Image.new("RGB", (64, 48), (200, 30, 30))}
+    from archexsim.condenc.teacher import _jpeg
+    SIZES = {k: _jpeg(v, 512) for k, v in imgs.items()}
+    m = TeacherAsk(model="m", cache=str(tmp_path), describe=describe, embed=embed)
+    m.set_inputs(imgs, {"w": "the windows", "r": "the roof"})
+    m.prepare({(i, c) for i in imgs for c in ("w", "r")})
+    assert m.sim("a", "b", "r") == 1.0 and m.sim("a", "b", "w") < 0.5

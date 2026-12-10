@@ -318,3 +318,114 @@ class TeacherRoute(Method):
         if holder:
             holder.clear()
         super().unload()
+
+
+# ------------------------------------------------------------------ condition-specific teacher
+ASK_VERSION = "ask-v1-2026-12-10"
+ASK_PROMPT = (
+    "Look at the building in the image and describe ONLY this feature: \"{condition}\".\n"
+    "Write one or two neutral sentences about what is visible for exactly that feature in THIS "
+    "image: which element it is, and its shape, size, count, position, arrangement and material "
+    "as far as they apply. Be concrete and specific. If the feature is not visible, answer "
+    "\"not visible\". No judgement of quality, style or originality. Answer with the sentences only."
+)
+
+
+class TeacherAsk(Method):
+    """teacher-ask: sim(A, B | c) = cos(e(D(A, c)), e(D(B, c))), where D(x, c) is the teacher's
+    description of image x restricted to the feature named by the condition text c (one call per
+    image x condition, cached). An element+attribute-level teacher: if it is selective where
+    teacher-route ties (two attributes of one category), descriptions must go below the category."""
+
+    uses_condition = True
+
+    def __init__(self, model: str | None = None, cache: str | None = None, max_edge: int = 512,
+                 workers: int = 8, describe: Callable[[bytes, str], str] | None = None,
+                 embed: Callable[[list[str]], np.ndarray] | None = None):
+        super().__init__()
+        self.model = model or os.environ.get("ARCHEXSIM_TEACHER_MODEL", DEFAULT_TEACHER)
+        root = cache or os.environ.get("ARCHEXSIM_TEACHER_CACHE") or \
+            str(Path(os.environ.get("ARCHEXSIM_DATA_DIR", ".")) / "teacher_cache")
+        self.cache, self.max_edge, self.workers = Path(root), max_edge, workers
+        self._describe, self._embed = describe, embed
+        self.text: dict[tuple[str, str], str] = {}
+        self.vec: dict[str, np.ndarray] = {}
+
+    @property
+    def name(self):
+        default = os.environ.get("ARCHEXSIM_TEACHER_MODEL", DEFAULT_TEACHER)
+        return "teacher-ask" + ("" if self.model == default else f"@{self.model}")
+
+    def _ask(self, jpeg: bytes, condition: str) -> str:
+        import requests
+
+        key = os.environ.get("OPENROUTER_API_KEY", "")
+        if not key:
+            raise RuntimeError("OPENROUTER_API_KEY is not set")
+        body = {"model": self.model, "temperature": 0.0, "max_tokens": 300, "seed": 0,
+                "provider": {"allow_fallbacks": True, "data_collection": "deny"},
+                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                             {"role": "user", "content": [
+                                 {"type": "text", "text": ASK_PROMPT.format(condition=condition)},
+                                 {"type": "image_url", "image_url": {
+                                     "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
+        if not self.model.startswith(REASONING_LOW):
+            body["reasoning"] = {"enabled": False}
+        last = ""
+        for i in range(4):
+            r = requests.post(CHAT_URL, json=body, timeout=120, headers={"Authorization": f"Bearer {key}"})
+            if r.status_code == 200:
+                msg = (r.json()["choices"][0]["message"].get("content") or "").strip()
+                msg = re.sub(r"<think>.*?</think>", "", msg, flags=re.S).strip()
+                if msg:
+                    return msg
+                last = "empty answer"
+            else:
+                last = f"HTTP {r.status_code}: {r.text[:300]}"
+                if r.status_code == 400 and "reasoning" in body:
+                    body.pop("reasoning")
+                    continue
+                if r.status_code in (401, 402, 403):
+                    break
+            time.sleep(2 * (i + 1))
+        raise RuntimeError(f"teacher-ask {self.model}: {last}")
+
+    def _one(self, item: tuple[str, str]) -> tuple[tuple[str, str], str]:
+        img_id, cond_text = item
+        jpeg = _jpeg(self.images[img_id], self.max_edge)
+        h = hashlib.sha1(jpeg + f"|{self.model}|{ASK_VERSION}|{cond_text}".encode()).hexdigest()
+        f = self.cache / ("ask__" + self.model.replace("/", "__")) / f"{h}.json"
+        if f.exists():
+            return item, json.loads(f.read_text(encoding="utf-8"))["text"]
+        try:
+            t = (self._describe or self._ask)(jpeg, cond_text)
+        except Exception as e:  # noqa: BLE001  a failed call scores as "not visible", logged
+            print(f"[teacher-ask] {img_id}: {e}")
+            return item, "not visible"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"model": self.model, "version": ASK_VERSION, "image_id": img_id,
+                                 "condition": cond_text, "usage_restriction": "eval_only", "text": t},
+                                ensure_ascii=False), encoding="utf-8")
+        return item, t
+
+    def prepare(self, needed):
+        todo = sorted({(i, self.conds.get(c, "")) for i, c in needed} - set(self.text))
+        with cf.ThreadPoolExecutor(self.workers) as ex:
+            for k, t in ex.map(self._one, todo):
+                self.text[k] = t
+        new = sorted(set(self.text.values()) - set(self.vec))
+        if new:
+            if self._embed is None:
+                self._embed = qwen_text_embedder()
+            for t, v in zip(new, self._embed(new)):
+                self.vec[t] = v / max(1e-8, float(np.linalg.norm(v)))
+
+    def sim(self, a, b, cond):
+        t = self.conds.get(cond, "")
+        return float(self.vec[self.text[(a, t)]] @ self.vec[self.text[(b, t)]])
+
+    def unload(self):
+        holder = getattr(self._embed, "holder", None)
+        if holder:
+            holder.clear()
+        super().unload()
