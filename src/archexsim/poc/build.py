@@ -145,8 +145,9 @@ def cmd_qc(data_dir: Path, use_judges: bool = True, redo: bool = False) -> None:
 
 
 def qc_verdict(qc: dict, aspect: str, max_severity: int = 1) -> str:
-    """v0 accept rule: every judge says the change was done (or, for null, nothing changed),
-    other changes have severity <= max_severity, and image quality is ok.
+    """v0 accept rule: every judge says the change was done, other changes have severity
+    <= max_severity, and image quality is ok. For null: every judge rates any change at
+    severity <= max_severity (minor regeneration drift is allowed) and quality is ok.
 
     Returns "pass", "fail" or "unchecked" (no judge answered).
     """
@@ -157,11 +158,19 @@ def qc_verdict(qc: dict, aspect: str, max_severity: int = 1) -> str:
     if not answers:
         return "unchecked"
     for j in answers:
-        if not j.get("requested_change_done"):
-            return "fail"
         if not j.get("image_quality_ok", True):
             return "fail"
-        if aspect != "null" and int(j.get("other_changes_severity", 0) or 0) > max_severity:
+        severity = int(j.get("other_changes_severity", 0) or 0)
+        if aspect == "null":
+            # A regenerated image is never pixel-identical, so judges often answer "not
+            # unchanged" for minor framing/tone drift. For null, pass = no judge reports a
+            # change above max_severity (the drift itself is measured as the score baseline).
+            if severity > max_severity:
+                return "fail"
+            continue
+        if not j.get("requested_change_done"):
+            return "fail"
+        if severity > max_severity:
             return "fail"
     return "pass"
 

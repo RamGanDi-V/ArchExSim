@@ -162,7 +162,10 @@ def test_qc_verdict_rules():
     assert qc_verdict({"judges": {"m1": ok, "m2": ok}}, "count") == "pass"
     bad = dict(ok, other_changes_severity=3)
     assert qc_verdict({"judges": {"m1": ok, "m2": bad}}, "count") == "fail"
-    assert qc_verdict({"judges": {"m1": bad}}, "null") == "pass"  # severity ignored for null
+    # null: minor regeneration drift passes even if a judge says "not unchanged"; big change fails
+    drift = dict(ok, requested_change_done=False, other_changes_severity=1)
+    assert qc_verdict({"judges": {"m1": ok, "m2": drift}}, "null") == "pass"
+    assert qc_verdict({"judges": {"m1": ok, "m2": bad}}, "null") == "fail"
     assert qc_verdict({"judges": "ARCHEXSIM_QC_JUDGES not set"}, "count") == "unchecked"
     assert qc_verdict({"judges": {"m1": {"error": "x"}}}, "count") == "unchecked"
 

@@ -444,6 +444,25 @@ def report(out: Path, df: pd.DataFrame, summ: pd.DataFrame, cfg: dict) -> str:
             hit = tgt.groupby("method").agg(hit_rate=("hit", "mean"), n=("hit", "size"),
                                             mean_selectivity=("selectivity", "mean")).reset_index()
             lines += ["### Per method", "", md(hit), ""]
+        ok = summ[summ.qc == "pass"]
+        t_ok = ok[ok.kind.isin(["removal", "transplant"])]
+        c_ok = ok[ok.kind == "irrelevant"]
+        if len(t_ok):
+            mag = t_ok.groupby("method").agg(
+                n_target=("target_delta", "size"),
+                mean_selectivity=("selectivity", "mean"),
+                hit_rate=("hit", "mean"),
+                mean_abs_target_delta=("target_delta", lambda x: x.abs().mean())).reset_index()
+            if len(c_ok):
+                c = c_ok.groupby("method").max_abs_delta.agg(
+                    n_control="size", mean_control_max_abs_delta="mean").reset_index()
+                mag = mag.merge(c, on="method", how="left")
+                mag["target_over_control"] = (mag.mean_abs_target_delta
+                                              / mag.mean_control_max_abs_delta)
+            lines += ["### QC-passed edits only: targeted response vs irrelevant-edit drift", "",
+                      "target_over_control < 1 means a weather/light change moves the score more "
+                      "than removing or transplanting the feature the court pointed at.", "",
+                      md(mag), ""]
         ctl = summ[summ.kind.isin(["irrelevant", "null"])]
         if len(ctl):
             lines += ["## Controls (irrelevant / null): largest |delta|", "",
