@@ -13,6 +13,12 @@ from .base import ScoreResult, Scorer
 DEFAULT = "openai/clip-vit-base-patch32"
 
 
+def _embeds(out):
+    # transformers < 5 returns a tensor; >= 5 returns an output object whose
+    # pooler_output holds the projected embeddings.
+    return out if hasattr(out, "norm") else out.pooler_output
+
+
 class ClipScorer(Scorer):
     name = "clip"
     license_note = "CLIP weights MIT"
@@ -38,12 +44,12 @@ class ClipScorer(Scorer):
         model, proc = self._load()
         with torch.no_grad():
             px = proc(images=[a.convert("RGB"), b.convert("RGB")], return_tensors="pt").to(device())
-            img = model.get_image_features(**px)
+            img = _embeds(model.get_image_features(**px))
             img = img / img.norm(dim=-1, keepdim=True)
             details = {"model": self.model_id}
             if condition:
                 tx = proc(text=[condition], return_tensors="pt", padding=True, truncation=True).to(device())
-                t = model.get_text_features(**tx)
+                t = _embeds(model.get_text_features(**tx))
                 t = t / t.norm(dim=-1, keepdim=True)
                 ta, tb = (img @ t.T).squeeze(-1).tolist()
                 details |= {"text_match_a": ta, "text_match_b": tb, "text_match_gap": abs(ta - tb)}

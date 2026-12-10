@@ -8,6 +8,7 @@ data/*
 !data/anchors.example.csv
 outputs/
 runs/
+logs/
 # python
 __pycache__/
 *.py[cod]
