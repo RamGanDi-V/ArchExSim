@@ -144,30 +144,74 @@ def _json(text: str) -> dict:
 
 
 # ------------------------------------------------------------------ 1. anchors
-def cmd_anchors(data_dir: Path, n: int, seed: int = 0, long_side: int = 1024) -> None:
-    """Generate n synthetic facades with FLUX.2 klein 4B (text to image) as anchors."""
-    import torch
+def _gpu_gb() -> float:
+    try:
+        import torch
 
-    from ..editors.flux2_klein import Flux2KleinEditor
+        return torch.cuda.get_device_properties(0).total_memory / 2**30 if torch.cuda.is_available() else 0.0
+    except ImportError:
+        return 0.0
 
+
+def _anchor_openrouter(prompt: str, seed: int, model: str):
+    """Text-to-image through the OpenRouter Image API (no input image)."""
+    from ..imageutils import from_b64
+
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("OPENROUTER_API_KEY is not set (Colab Secrets).")
+    r = requests.post("https://openrouter.ai/api/v1/images",
+                      headers={"Authorization": f"Bearer {key}", "X-Title": "ArchExSim category pilot"},
+                      json={"model": model, "prompt": prompt, "n": 1, "seed": seed, "aspect_ratio": "4:3",
+                            "output_format": "png", "response_format": "b64_json"}, timeout=300)
+    if r.status_code != 200:
+        raise RuntimeError(f"OpenRouter {r.status_code}: {r.text[:300]}")
+    item = r.json()["data"][0]
+    img = from_b64(item["b64_json"]) if "b64_json" in item else \
+        __import__("PIL.Image", fromlist=["Image"]).open(requests.get(item["url"], stream=True, timeout=300).raw)
+    return img.convert("RGB")
+
+
+def cmd_anchors(data_dir: Path, n: int, seed: int = 0, long_side: int = 1024, backend: str = "auto") -> None:
+    """Generate n synthetic facades with FLUX.2 klein 4B (text to image) as anchors.
+
+    backend: local (diffusers on a >=20 GB GPU), openrouter (same model through the API), or auto.
+    """
     store = AnchorStore(data_dir)
     have = {a.id for a in store.list()}
-    ed = Flux2KleinEditor()
-    ok, why = ed.available()
-    if not ok:
-        raise RuntimeError(why)
-    pipe = ed._load()
-    for i, p in enumerate(ANCHOR_PROMPTS[:n]):
-        aid = f"syn{i:02d}"
-        if aid in have:
-            continue
-        g = torch.Generator(device="cuda").manual_seed(seed + i)
-        img = pipe(prompt="A " + p + "." + ANCHOR_STYLE, height=long_side * 3 // 4 // 16 * 16,
-                   width=long_side, guidance_scale=ed.guidance, num_inference_steps=ed.steps,
-                   generator=g).images[0]
-        store.add(img, Anchor(id=aid, path="", source_url="generated", license="own",
-                              author=f"{ed.model_id} seed={seed + i}", title=p))
-        print(f"[anchors] {aid}: {p}")
+    todo = [(i, p) for i, p in enumerate(ANCHOR_PROMPTS[:n]) if f"syn{i:02d}" not in have]
+    if not todo:
+        return
+    if backend == "auto":
+        backend = "local" if _gpu_gb() >= 20 else "openrouter"
+    or_model = os.environ.get("ARCHEXSIM_OPENROUTER_FLUX_MODEL", "black-forest-labs/flux.2-klein-4b")
+    pipe = ed = None
+    if backend == "local":
+        from ..editors.flux2_klein import Flux2KleinEditor
+
+        ed = Flux2KleinEditor()
+        ok, why = ed.available()
+        if not ok:
+            raise RuntimeError(why)
+        pipe = ed._load()
+    for i, p in todo:
+        aid, prompt = f"syn{i:02d}", "A " + p + "." + ANCHOR_STYLE
+        if backend == "local":
+            import torch
+
+            g = torch.Generator(device="cuda").manual_seed(seed + i)
+            img = pipe(prompt=prompt, height=long_side * 3 // 4 // 16 * 16, width=long_side,
+                       guidance_scale=ed.guidance, num_inference_steps=ed.steps, generator=g).images[0]
+            author, lic = f"{ed.model_id} seed={seed + i}", "own"
+        else:
+            try:
+                img = _anchor_openrouter(prompt, seed + i, or_model)
+            except Exception as e:
+                print(f"[anchors] {aid}: {e}")
+                continue
+            author, lic = f"{or_model} via OpenRouter seed={seed + i}", "own (eval_only: API output)"
+        store.add(img, Anchor(id=aid, path="", source_url="generated", license=lic, author=author, title=p))
+        print(f"[anchors] {aid} ({backend}): {p}")
 
 
 # ------------------------------------------------------------------ 2. specs
@@ -386,7 +430,8 @@ def main() -> None:
     ap.add_argument("--n-anchors", type=int, default=8)
     ap.add_argument("--spec-model", default=os.environ.get("ARCHEXSIM_SPEC_MODEL") or SPEC_MODEL)
     ap.add_argument("--judges", default=os.environ.get("ARCHEXSIM_QC_JUDGES") or JUDGES)
-    ap.add_argument("--editors", default="flux")
+    ap.add_argument("--editors", default="flux", help="flux (local GPU) or flux-or (OpenRouter)")
+    ap.add_argument("--anchor-backend", default="auto", choices=["auto", "local", "openrouter"])
     ap.add_argument("--methods", default="clip+textgap,siglip2+textgap,dinov2,qwen3vlemb,teacher-route,teacher-blind")
     ap.add_argument("--levels", default="L0,L1,L2,L3")
     ap.add_argument("--include-unchecked", action="store_true")
@@ -398,7 +443,7 @@ def main() -> None:
     for st in steps:
         print(f"=== catpilot {st}", flush=True)
         if st == "anchors":
-            cmd_anchors(a.data_dir, a.n_anchors)
+            cmd_anchors(a.data_dir, a.n_anchors, backend=a.anchor_backend)
         elif st == "draft":
             cmd_draft(a.data_dir, a.spec_model)
         elif st == "edit":
