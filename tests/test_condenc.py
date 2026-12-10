@@ -122,3 +122,13 @@ def test_teacher_route_picks_condition_category(tmp_path):
     blind.set_inputs(imgs, {"k": "x"})
     blind.prepare({("A", "k"), ("B", "k")})  # served from the cache, no describer needed
     assert 0 < blind.sim("A", "B", "k") < 1
+
+
+def test_teacher_request_body_reasoning():
+    from archexsim.condenc.teacher import _body
+
+    b = _body("deepseek/deepseek-v4.1-flash", b"x")
+    assert b["reasoning"] == {"enabled": False} and b["response_format"]["type"] == "json_object"
+    assert _body("openai/gpt-6.1-sol", b"x")["reasoning"]["effort"] == "low"
+    plain = _body("m/x", b"x", json_mode=False, reasoning=None, seed=False)
+    assert "reasoning" not in plain and "response_format" not in plain and "seed" not in plain

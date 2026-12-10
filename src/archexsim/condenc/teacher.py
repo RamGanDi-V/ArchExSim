@@ -132,34 +132,63 @@ def parse_description(text: str) -> dict[str, dict[str, str]]:
     return out
 
 
+# Models whose reasoning cannot be switched off on OpenRouter (v5 runner ran them at "low").
+REASONING_LOW = ("openai/", "google/gemini", "z-ai/", "anthropic/")
+
+
+def _body(model: str, jpeg: bytes, json_mode: bool = True, reasoning: str | None = "auto",
+          seed: bool = True) -> dict:
+    body = {"model": model, "temperature": 0.0, "max_tokens": 2500,
+            "provider": {"allow_fallbacks": True, "data_collection": "deny"},
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                         {"role": "user", "content": [
+                             {"type": "text", "text": USER_PROMPT},
+                             {"type": "image_url", "image_url": {
+                                 "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
+    if seed:
+        body["seed"] = 0
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
+    if reasoning == "auto":
+        reasoning = "low" if model.startswith(REASONING_LOW) else "none"
+    if reasoning == "none":
+        body["reasoning"] = {"enabled": False}
+    elif reasoning:
+        body["reasoning"] = {"effort": reasoning, "exclude": True}
+    return body
+
+
 def openrouter_describer(model: str, max_edge: int = 256, retries: int = 3):
-    """describe(jpeg_bytes) -> raw answer text. max_edge 256 = the size the training images had."""
+    """describe(jpeg_bytes) -> raw answer text. max_edge 256 = the size the training images had.
+
+    On HTTP 400 the request is retried with fewer options (no reasoning switch, no JSON mode,
+    no seed), as some providers reject one of them; the error text of the last try is raised."""
     import requests
+
+    variants = [dict(), dict(reasoning=None), dict(reasoning=None, json_mode=False, seed=False)]
 
     def describe(jpeg: bytes) -> str:
         key = os.environ.get("OPENROUTER_API_KEY", "")
         if not key:
             raise RuntimeError("OPENROUTER_API_KEY is not set")
-        body = {"model": model, "temperature": 0.0, "max_tokens": 2500, "seed": 0,
-                "response_format": {"type": "json_object"},
-                "provider": {"allow_fallbacks": True, "data_collection": "deny"},
-                "reasoning": {"enabled": False},
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                             {"role": "user", "content": [
-                                 {"type": "text", "text": USER_PROMPT},
-                                 {"type": "image_url", "image_url": {
-                                     "url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}]}]}
-        last = None
-        for i in range(retries):
-            try:
-                r = requests.post(CHAT_URL, json=body, timeout=180,
+        last = ""
+        for v in variants:
+            for i in range(retries):
+                r = requests.post(CHAT_URL, json=_body(model, jpeg, **v), timeout=180,
                                   headers={"Authorization": f"Bearer {key}"})
-                r.raise_for_status()
-                return r.json()["choices"][0]["message"]["content"]
-            except Exception as e:  # noqa: BLE001
-                last = e
+                if r.status_code == 200:
+                    msg = r.json()["choices"][0]["message"].get("content") or ""
+                    if msg.strip():
+                        return msg
+                    last = "empty answer"
+                    continue
+                last = f"HTTP {r.status_code}: {r.text[:400]}"
+                if r.status_code == 400:
+                    break  # try the next, simpler request
+                if r.status_code in (401, 402, 403, 404):
+                    raise RuntimeError(f"teacher {model}: {last}")
                 time.sleep(2 * (i + 1))
-        raise RuntimeError(f"teacher call failed: {last}")
+        raise RuntimeError(f"teacher {model} failed: {last}")
 
     describe.max_edge = max_edge  # type: ignore[attr-defined]
     return describe
