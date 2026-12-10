@@ -285,6 +285,30 @@ INSTRUCTION = ("Represent this building facade photo with respect to the followi
                "feature, ignoring everything else: {c}")
 
 
+def load_qwen3vl_embedder(model_id: str = "Qwen/Qwen3-VL-Embedding-2B"):
+    """The official Qwen3VLEmbedder class, loaded at run time from the model snapshot
+    (scripts/qwen3_vl_embedding.py) or the official GitHub repo (Apache-2.0); not vendored."""
+    import os
+    import subprocess
+
+    import torch
+    from huggingface_hub import snapshot_download
+
+    path = snapshot_download(model_id)
+    script = f"{path}/scripts/qwen3_vl_embedding.py"
+    if not os.path.exists(script):
+        repo = "/tmp/Qwen3-VL-Embedding"
+        if not os.path.exists(repo):
+            subprocess.run(["git", "clone", "--depth", "1",
+                            "https://github.com/QwenLM/Qwen3-VL-Embedding", repo], check=True)
+        script = f"{repo}/src/models/qwen3_vl_embedding.py"
+    spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", script)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["qwen3_vl_embedding"] = mod
+    spec.loader.exec_module(mod)
+    return mod.Qwen3VLEmbedder(model_name_or_path=path, torch_dtype=torch.bfloat16)
+
+
 class Qwen3VLEmb(_PerCondition):
     model_id = "Qwen/Qwen3-VL-Embedding-2B"
 
@@ -303,26 +327,7 @@ class Qwen3VLEmb(_PerCondition):
 
     def _load(self):
         if self._m is None:
-            import torch
-            from huggingface_hub import snapshot_download
-
-            import os
-            import subprocess
-
-            path = snapshot_download(self.model_id)
-            script = f"{path}/scripts/qwen3_vl_embedding.py"
-            if not os.path.exists(script):  # fall back to the official GitHub repo (Apache-2.0)
-                repo = "/tmp/Qwen3-VL-Embedding"
-                if not os.path.exists(repo):
-                    subprocess.run(["git", "clone", "--depth", "1",
-                                    "https://github.com/QwenLM/Qwen3-VL-Embedding", repo],
-                                   check=True)
-                script = f"{repo}/src/models/qwen3_vl_embedding.py"
-            spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", script)
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules["qwen3_vl_embedding"] = mod
-            spec.loader.exec_module(mod)
-            self._m = mod.Qwen3VLEmbedder(model_name_or_path=path, torch_dtype=torch.bfloat16)
+            self._m = load_qwen3vl_embedder(self.model_id)
         return self._m
 
     def prepare(self, needed):
@@ -346,12 +351,20 @@ class Qwen3VLEmb(_PerCondition):
         return out.float().cpu().numpy() if hasattr(out, "cpu") else np.asarray(out)
 
 
+def _condenc() -> Method:
+    """Trained conditional encoder (checkpoint from env ARCHEXSIM_CONDENC_CKPT)."""
+    from ..condenc.poc_method import CondEnc
+
+    return CondEnc()
+
+
 def build_methods(names: Iterable[str]) -> list[Method]:
     table = {
         "clip": lambda: Clip(), "clip+textgap": lambda: Clip(textgap=True),
         "siglip2": lambda: SigLIP2(), "siglip2+textgap": lambda: SigLIP2(textgap=True),
         "dinov2": lambda: DinoV2(), "dior": lambda: Dior(),
         "qwen3vlemb": lambda: Qwen3VLEmb(), "qwen3vlemb-nocond": lambda: Qwen3VLEmb(False),
+        "condenc": _condenc,
     }
     out = []
     for n in names:
