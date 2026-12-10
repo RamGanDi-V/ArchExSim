@@ -11,6 +11,12 @@ records) will back the public demo: two images + a condition sentence → simila
 
 > Status: early research code (v0). Interfaces may change.
 
+## Mini PoC
+
+The task-definition proof of concept (counterfactual pairs, training-free baselines,
+order metrics without human labels, case-law probe) lives in `src/archexsim/poc/`;
+see [`poc/README.md`](poc/README.md).
+
 ## What the workbench does
 
 1. **Anchors**: add an anchor photo with its source URL, author and license

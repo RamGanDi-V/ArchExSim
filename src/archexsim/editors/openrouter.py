@@ -24,6 +24,16 @@ from ..imageutils import from_b64, mask_overlay, to_data_url
 from .base import EditResult, Editor
 
 API_URL = "https://openrouter.ai/api/v1/images"
+# Ratios the Google providers accept (OpenRouter error message, 2026-12-09); "auto" is rejected.
+ASPECT_RATIOS = ("1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1",
+                 "9:16", "16:9", "21:9")
+
+
+def nearest_aspect_ratio(size: tuple[int, int]) -> str:
+    import math
+
+    r = size[0] / size[1]
+    return min(ASPECT_RATIOS, key=lambda a: abs(math.log(r * int(a.split(":")[1]) / int(a.split(":")[0]))))
 
 
 class OpenRouterEditor(Editor):
@@ -57,7 +67,7 @@ class OpenRouterEditor(Editor):
             "n": 1,
             "output_format": "png",
             "response_format": "b64_json",
-            "aspect_ratio": kwargs.get("aspect_ratio", "auto"),
+            "aspect_ratio": kwargs.get("aspect_ratio") or nearest_aspect_ratio(image.size),
         }
         if seed is not None:
             payload["seed"] = int(seed)

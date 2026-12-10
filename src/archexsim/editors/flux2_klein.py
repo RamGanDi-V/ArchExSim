@@ -43,8 +43,13 @@ class Flux2KleinEditor(Editor):
             import torch
             from diffusers import DiffusionPipeline
 
-            self._pipe = DiffusionPipeline.from_pretrained(self.model_id, torch_dtype=torch.bfloat16)
-            self._pipe.enable_model_cpu_offload()
+            pipe = DiffusionPipeline.from_pretrained(self.model_id, dtype=torch.bfloat16)
+            vram = torch.cuda.get_device_properties(0).total_memory / 2**30
+            if vram >= 22:  # A100 / L4: everything fits on the GPU, no CPU RAM churn
+                pipe.to("cuda")
+            else:  # smaller GPUs: offload (needs ~20 GB system RAM; a T4 runtime with 12 GB is killed)
+                pipe.enable_model_cpu_offload()
+            self._pipe = pipe
         return self._pipe
 
     def edit(self, image, instruction, mask=None, seed=None, **kwargs: Any) -> EditResult:

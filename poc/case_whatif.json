@@ -1,0 +1,353 @@
+{
+ "_about": "What-if edits on adjudicated pairs (protocol trial; derivation cases only, never the held-out 8). Each edit changes the DEFENDANT image (base) and is linked to the court statement it tests. removal: take away a feature the court found similar -> only that probe's conditioned score should drop. transplant: give B the plaintiff's version of a feature the court found different -> only that probe's score should rise. irrelevant / null: weather, light, no change -> scores should barely move. Read results only as 'does the model's aspect score respond to the feature the court pointed at', never as an infringement finding. Images (inputs and edits) stay in the private case folder; never in the repo, the share bundle or a paper figure.",
+ "probe_file": "poc/case_probe.json",
+ "edits": [
+  {
+   "id": "W-R1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "position",
+   "target_probes": [
+    "F102",
+    "F109"
+   ],
+   "expect": "down",
+   "instruction": "Rotate the upper volume of the building so that it sits exactly aligned on top of the lower volume, with its walls flush and continuous with the walls below (no twist, no offset).",
+   "court": "법원: 하부와 상부 매스가 일정각으로 틀어지고 벽면이 연속되지 않는 점에서 공통된다 / 감정인: 상하부 매스를 비틀어 얹은 형태 … 전체적인 관념과 느낌이 유사",
+   "note": ""
+  },
+  {
+   "id": "W-R2",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F108"
+   ],
+   "expect": "down",
+   "instruction": "Replace the large full-height window in the middle of the front of the upper volume with a solid exposed-concrete wall that has no window.",
+   "court": "법원: ⑥ 상부 매스 전면 중앙 통창 … 모두 유사하다",
+   "note": ""
+  },
+  {
+   "id": "W-R3",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F112"
+   ],
+   "expect": "down",
+   "instruction": "Make every rounded corner of the building sharp, square 90-degree corners.",
+   "court": "감정인: 라운드 처리된 모서리 … 모두 공통되며",
+   "note": ""
+  },
+  {
+   "id": "W-R4",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "F114"
+   ],
+   "expect": "down",
+   "instruction": "Remove the sunshade canopy from the facade completely; show the wall behind it.",
+   "court": "감정인: 차양의 위치 및 형태 … 모두 공통되며",
+   "note": ""
+  },
+  {
+   "id": "W-T1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "transplant",
+   "aspect": "position",
+   "target_probes": [
+    "F116"
+   ],
+   "expect": "up",
+   "instruction": "Make the lower volume project forward beyond the upper volume, instead of the upper volume projecting forward over the lower one.",
+   "court": "법원: P 건물은 하부 매스가 앞으로 튀어나온 형태로 건축된 데 비하여, S 건물은 상부 매스가 앞으로 튀어나오도록 조형 … 건축조건에 따라 발생할 수 있는 정도의 차이",
+   "note": "F116 describes the plaintiff's feature (lower mass projects forward); after the edit B should match it"
+  },
+  {
+   "id": "W-I1",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)",
+   "note": ""
+  },
+  {
+   "id": "W-I2",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the time of day to warm late-afternoon golden-hour light. Do not change the building.",
+   "court": "(무관한 변형: 시간대 빛)",
+   "note": ""
+  },
+  {
+   "id": "W-N",
+   "case": "웨이브온 사건 (서울서부지법 2019가합41266)",
+   "base": "waveon_copy",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)",
+   "note": ""
+  },
+  {
+   "id": "S-T1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "transplant",
+   "aspect": "shape",
+   "target_probes": [
+    "F12"
+   ],
+   "expect": "up",
+   "instruction": "Mirror the twist of the tower so that it twists counterclockwise as it rises instead of clockwise. Keep its height, facade pattern and surroundings.",
+   "court": "법원: the direction of each tower's twist (the Freedom Tower twists clockwise and Olympic Tower twists counterclockwise)",
+   "note": ""
+  },
+  {
+   "id": "S-T2",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "transplant",
+   "aspect": "shape",
+   "target_probes": [
+    "F11"
+   ],
+   "expect": "up",
+   "instruction": "Make all four sides of the tower twist as it rises, instead of only two sides.",
+   "court": "법원: the number of sides of each tower that twist (the Freedom Tower's two versus Olympic Tower's four)",
+   "note": ""
+  },
+  {
+   "id": "S-R1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F14"
+   ],
+   "expect": "down",
+   "instruction": "Replace the diamond-shaped pattern on the facade with a plain glass curtain wall with straight horizontal and vertical mullions.",
+   "court": "법원: the Freedom Tower's twisting shape and undulating diamond-shaped facade make it substantially similar to Olympic Tower (배심 판단 사항)",
+   "note": ""
+  },
+  {
+   "id": "S-I1",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the sky to a cloudy grey sky. Do not change the tower.",
+   "court": "(무관한 변형: 하늘)",
+   "note": ""
+  },
+  {
+   "id": "S-I2",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the lighting to evening light from the left. Do not change the tower.",
+   "court": "(무관한 변형: 빛)",
+   "note": ""
+  },
+  {
+   "id": "S-N",
+   "case": "Shine v. Childs (S.D.N.Y. 2005)",
+   "base": "freedom_2003",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)",
+   "note": ""
+  },
+  {
+   "id": "T-R1",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F3"
+   ],
+   "expect": "down",
+   "instruction": "Finish the end of the projecting floor slab with a square 90-degree end instead of the 45-degree angled end.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (45도 마감)"
+  },
+  {
+   "id": "T-R2",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "size",
+   "target_probes": [
+    "F2"
+   ],
+   "expect": "down",
+   "instruction": "Extend the projecting slab so that it runs across the full width of the building instead of stopping partway.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (3분의 2까지만 돌출)"
+  },
+  {
+   "id": "T-R3",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F5"
+   ],
+   "expect": "down",
+   "instruction": "Change the board-marked exposed-concrete walls to smooth white plaster render.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (송판무늬 노출콘크리트)"
+  },
+  {
+   "id": "T-R4",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "material",
+   "target_probes": [
+    "F6"
+   ],
+   "expect": "down",
+   "instruction": "Replace the fully glazed front with a solid wall that has two small square windows.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (정면 전체 유리창)"
+  },
+  {
+   "id": "T-R5",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "F7"
+   ],
+   "expect": "down",
+   "instruction": "On the left side, split the joined first- and second-floor window into two separate windows with a solid concrete band between the floors.",
+   "court": "법원: 피고인 건축물은 … 외벽과 연결된 슬래브가 건축물의 3분의 2 부분까지만 돌출되어 있으며 그 끝이 45도 각도로 마감된 사실, 건축물 왼쪽 부분의 1, 2층 창을 연결한 사실, 송판무늬 노출콘크리트 마감과 건축물 정면을 전체 유리창으로 하여 … 인정된다 (왼쪽 1, 2층 창 연결)"
+  },
+  {
+   "id": "T-R6",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "F1",
+    "F0"
+   ],
+   "expect": "down",
+   "instruction": "Replace the curved, continuous wall-and-roof slab with straight vertical walls and a separate flat roof that meet at sharp corners.",
+   "court": "법원: 외벽과 지붕슬래브가 곡선으로 이어져 … 분절 없이 하나의 선으로 연결되어 마치 건축물 전체가 하나의 거대한 판에 의하여 말려 있는 것처럼 보이는 형태"
+  },
+  {
+   "id": "T-I1",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)"
+  },
+  {
+   "id": "T-I2",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the time of day to dusk with warm interior lights on. Do not change the building.",
+   "court": "(무관한 변형: 시간대 빛)"
+  },
+  {
+   "id": "T-N",
+   "case": "테라로사 사건 (진주지원 2018고정81 → 창원지법 2018노2564 → 대법원 2019도9601; 민사 강릉지원 2016가단54083)",
+   "base": "terarosa_copy",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)"
+  },
+  {
+   "id": "H-R1",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "removal",
+   "aspect": "shape",
+   "target_probes": [
+    "E085"
+   ],
+   "expect": "down",
+   "instruction": "Remove the cornice along the roof line so the wall ends in a plain flat edge.",
+   "court": "법원: it is a standard feature that has been used at the cornice of roof lines since the time of the Greeks.",
+   "note": "filtered (unprotectable) feature: tests only whether the score responds to the named condition, not legal relevance"
+  },
+  {
+   "id": "H-R2",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "removal",
+   "aspect": "count",
+   "target_probes": [
+    "E083"
+   ],
+   "expect": "down",
+   "instruction": "Remove the alternating vertical elements on the facade so the wall surface is continuous and flat.",
+   "court": "법원: alternating vertical elements are a standard feature",
+   "note": "filtered (unprotectable) feature: tests only whether the score responds to the named condition, not legal relevance"
+  },
+  {
+   "id": "H-I1",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "irrelevant",
+   "aspect": "lighting",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Change the weather to a grey overcast day with soft diffuse light. Do not change the building.",
+   "court": "(무관한 변형: 날씨)"
+  },
+  {
+   "id": "H-N",
+   "case": "Humphreys v. Lessard (E.D. Va. 2014; 4th Cir. 2015)",
+   "base": "humphreys_df",
+   "kind": "null",
+   "aspect": "null",
+   "target_probes": [],
+   "expect": "flat",
+   "instruction": "Return the same image without any change.",
+   "court": "(null edit)"
+  }
+ ]
+}
