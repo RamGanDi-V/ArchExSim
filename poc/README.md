@@ -71,3 +71,17 @@ never the 8 held-out cases). Each edit cites the court statement it tests:
 controls) and `report.md`. Read results only as "does the score respond to the feature the court pointed
 at", never as an infringement finding. Input and edited images stay in `<case_dir>/whatif/` (private).
 The final case study on the held-out cases runs only after methods and metrics are frozen.
+
+## Main-idea check before training (2026-12-10)
+
+The idea has three links; each is checked before the next, cheapest first.
+
+1. **Teacher sees the change** (`notebooks/check_teacher.ipynb`): PoC and what-if images are described with the
+   training-data v5 prompt at 256 px and compared category by category (`teacher-route`; `teacher-blind` = control).
+   If this is not condition-selective, the descriptions must be fixed before any encoder training.
+2. **Frozen features carry it** (`notebooks/train_condenc.ipynb` with `--head-only`): frozen Qwen3-VL ViT, condition only
+   in the pooling head.
+3. **Training the ViT helps** (same notebook, LoRA): must beat link 2 and `qwen3vlemb` on the same metrics.
+
+Code: `archexsim.condenc` (data, model, train, teacher, PoC method `condenc`). Training data = existing v5
+descriptions of AD_outdoor_imgs (never in the repo). The PoC set and the what-if probe are never trained on.

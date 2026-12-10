@@ -84,3 +84,41 @@ def test_info_nce_prefers_matching_targets():
     good = info_nce(t, t, torch.tensor(3.0))
     bad = info_nce(t.flip(0), t, torch.tensor(3.0))
     assert good < bad
+
+
+def _fake_embed(texts):
+    import numpy as np
+    out = []
+    for t in texts:
+        v = np.zeros(64)
+        for w in t.lower().replace(".", "").split():
+            v[hash(w) % 64] += 1
+        out.append(v)
+    return np.array(out)
+
+
+def test_teacher_route_picks_condition_category(tmp_path):
+    from PIL import Image
+
+    from archexsim.condenc.teacher import TeacherRoute
+
+    def describe(jpeg):
+        from io import BytesIO
+        red = Image.open(BytesIO(jpeg)).getpixel((0, 0))[0] > 128
+        cats = {c: {"L1": f"plain {c} wall", "L2": "", "L3": ""} for c in CATEGORIES if c != "composition"}
+        cats["openings"] = {"L1": "four square windows" if red else "two round windows", "L2": "", "L3": ""}
+        return json.dumps({"categories": cats, "composition": {"L1": "a box", "L2": "", "L3": ""}})
+
+    imgs = {"A": Image.new("RGB", (32, 32), "red"), "B": Image.new("RGB", (32, 32), "blue"),
+            "C": Image.new("RGB", (32, 32), (200, 0, 0))}
+    m = TeacherRoute("route", model="fake/m", cache=str(tmp_path), describe=describe, embed=_fake_embed)
+    m.set_inputs(imgs, {"k": "the square windows"})
+    m.prepare({("A", "k"), ("B", "k"), ("C", "k")})
+    assert m.route("A", "k") == "openings"
+    assert m.sim("A", "C", "k") > m.sim("A", "B", "k")
+    files = list(tmp_path.rglob("*.json"))
+    assert len(files) == 3 and all(json.loads(f.read_text())["usage_restriction"] == "eval_only" for f in files)
+    blind = TeacherRoute("blind", model="fake/m", cache=str(tmp_path), describe=None, embed=_fake_embed)
+    blind.set_inputs(imgs, {"k": "x"})
+    blind.prepare({("A", "k"), ("B", "k")})  # served from the cache, no describer needed
+    assert 0 < blind.sim("A", "B", "k") < 1

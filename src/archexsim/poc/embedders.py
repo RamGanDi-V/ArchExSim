@@ -358,6 +358,14 @@ def _condenc() -> Method:
     return CondEnc()
 
 
+def _teacher(mode: str, model: str | None = None) -> Method:
+    """Describe-then-compare with a training-data teacher (default env ARCHEXSIM_TEACHER_MODEL;
+    ``teacher-route@<openrouter id>`` picks another teacher)."""
+    from ..condenc.teacher import TeacherRoute
+
+    return TeacherRoute(mode, model=model)
+
+
 def build_methods(names: Iterable[str]) -> list[Method]:
     table = {
         "clip": lambda: Clip(), "clip+textgap": lambda: Clip(textgap=True),
@@ -365,9 +373,14 @@ def build_methods(names: Iterable[str]) -> list[Method]:
         "dinov2": lambda: DinoV2(), "dior": lambda: Dior(),
         "qwen3vlemb": lambda: Qwen3VLEmb(), "qwen3vlemb-nocond": lambda: Qwen3VLEmb(False),
         "condenc": _condenc,
+        "teacher-route": lambda: _teacher("route"), "teacher-blind": lambda: _teacher("blind"),
     }
     out = []
     for n in names:
+        if n.startswith(("teacher-route@", "teacher-blind@")):
+            mode, model = n[len("teacher-"):].split("@", 1)
+            out.append(_teacher(mode, model))
+            continue
         if n not in table:
             raise KeyError(f"unknown method {n!r}; choose from {sorted(table)}")
         out.append(table[n]())
