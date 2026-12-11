@@ -255,15 +255,26 @@ def cmd_draft(data_dir: Path, model: str) -> None:
 
 
 # ------------------------------------------------------------------ 3. edits
-def cmd_edit(data_dir: Path, editors: list[str]) -> None:
+def cmd_edit(data_dir: Path, editors: list[str], retry_failed_of: str = "") -> None:
+    """retry_failed_of=<editor>: only redo the edits that failed QC with that editor (plus a null
+    edit per anchor as the new editor's own baseline)."""
     astore, pstore = AnchorStore(data_dir), PairStore(data_dir)
     specs_path, items_path = poc_paths(data_dir)
     specs = SpecStore(specs_path).all()
     items = ItemStore(items_path)
     done = {(i.anchor_id, i.aspect, i.editor) for i in items.all()}
+    failed = None
+    if retry_failed_of:
+        recs = {r.pair_id: r for r in pstore.all()}
+        failed = {(i.anchor_id, i.aspect) for i in items.all() if i.editor == retry_failed_of
+                  and i.aspect != "null" and qc_verdict(recs[i.pair_id].qc, i.aspect) == "fail"}
     for a in astore.list():
         todo = [null_spec(a.id)] + [specs[f"{a.id}__{k}"] for k in CAT_ASPECTS
                                     if f"{a.id}__{k}" in specs and specs[f"{a.id}__{k}"].feasible]
+        if failed is not None:
+            todo = [t for t in todo if t.aspect == "null" or (a.id, t.aspect) in failed]
+            if len(todo) == 1:
+                continue
         img = astore.load_image(a)
         for ed in editors:
             for s in todo:
@@ -438,6 +449,7 @@ def main() -> None:
     ap.add_argument("--spec-model", default=os.environ.get("ARCHEXSIM_SPEC_MODEL") or SPEC_MODEL)
     ap.add_argument("--judges", default=os.environ.get("ARCHEXSIM_QC_JUDGES") or JUDGES)
     ap.add_argument("--editors", default="flux", help="flux (local GPU) or flux-or (OpenRouter)")
+    ap.add_argument("--retry-failed-of", default="", help="edit step: only redo edits that failed QC with this editor")
     ap.add_argument("--anchor-backend", default="auto", choices=["auto", "local", "openrouter"])
     ap.add_argument("--methods", default="clip+textgap,siglip2+textgap,dinov2,qwen3vlemb,teacher-route,teacher-blind")
     ap.add_argument("--levels", default="L0,L1,L2,L3")
@@ -454,7 +466,7 @@ def main() -> None:
         elif st == "draft":
             cmd_draft(a.data_dir, a.spec_model)
         elif st == "edit":
-            cmd_edit(a.data_dir, eds)
+            cmd_edit(a.data_dir, eds, a.retry_failed_of)
         elif st == "qc":
             cmd_qc(a.data_dir, judges, a.redo_qc)
         else:
