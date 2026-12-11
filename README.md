@@ -11,6 +11,23 @@ records) will back the public demo: two images + a condition sentence → simila
 
 > Status: early research code (v0). Interfaces may change.
 
+## ArchSim lab (demo + experiment UI)
+
+`python apps/lab.py` (Windows: `scripts\run_lab.ps1`) opens http://127.0.0.1:7862 on this computer only.
+
+1. **이미지 만들기·판정**: the what-if edit lab (several OpenRouter models and seeds, judge each result);
+   "비교 탭으로" sends the original (A) and a result (B) to tab 2.
+2. **표현 단위 비교**: A, B and one criterion sentence per line -> a criterion x method grid of raw
+   similarities and, per method, the rank of each criterion for this pair. Tick baselines on and off;
+   the grid re-computes and cached embeddings make switching quick. Optional reference images give B's
+   rank among them. "Colab으로 보내기" queues the same comparison for `scripts/colab_runner.py`.
+3. **실험 기록**: every comparison (local or Colab) as one line of `compare_runs.jsonl`; reopen any run.
+
+Methods: DIOR on Qwen3-VL-2B (+ attribute-split, mid-layer), DIOR 7B, teacher-ask, CLIP / SigLIP2
+(+ text gap), DINOv2, SSCD, localize-then-compare (Qwen3-VL-2B box -> DINOv2 crop), MLLM direct 1-7
+score. Add one with `archexsim.lab.compare.register(...)` (see `src/archexsim/lab/methods.py`).
+Records and images stay in the lab dir (private case folder when one is set), never in the repo.
+
 ## Mini PoC
 
 The task-definition proof of concept (counterfactual pairs, training-free baselines,
