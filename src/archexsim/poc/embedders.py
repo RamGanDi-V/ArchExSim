@@ -245,10 +245,12 @@ class Dior(_PerCondition):
     prompt = 'Describe this image in one word regarding {c}: "'
 
     def __init__(self, model_id: str | None = None, layer: int = -1, long_side: int = 700,
-                 batch: int = 8):
+                 batch: int = 8, prompt: str | None = None, name: str = "dior"):
         super().__init__()
         self.model_id = model_id or self.model_id
         self.layer, self.long_side, self.batch = layer, long_side, batch
+        self.prompt = prompt or self.prompt
+        self.name = name
         self._m = None
 
     def _load(self):
@@ -375,6 +377,14 @@ def build_methods(names: Iterable[str]) -> list[Method]:
         "clip": lambda: Clip(), "clip+textgap": lambda: Clip(textgap=True),
         "siglip2": lambda: SigLIP2(), "siglip2+textgap": lambda: SigLIP2(textgap=True),
         "dinov2": lambda: DinoV2(), "dior": lambda: Dior(),
+        # DIOR variants: answer as a short phrase instead of one word; a middle layer instead of
+        # the last; the small Qwen3-VL-2B (the LVLM whose vision tower could be adapted cheaply)
+        "dior-phrase": lambda: Dior(prompt='Describe this image in a short phrase regarding {c}: "',
+                                    name="dior-phrase"),
+        "dior-mid": lambda: Dior(layer=-8, name="dior-mid"),
+        "dior-q3-2b": lambda: Dior(model_id="Qwen/Qwen3-VL-2B-Instruct", name="dior-q3-2b"),
+        "dior-q3-2b-mid": lambda: Dior(model_id="Qwen/Qwen3-VL-2B-Instruct", layer=-8,
+                                       name="dior-q3-2b-mid"),
         "qwen3vlemb": lambda: Qwen3VLEmb(), "qwen3vlemb-nocond": lambda: Qwen3VLEmb(False),
         "condenc": _condenc,
         "teacher-route": lambda: _teacher("route"), "teacher-blind": lambda: _teacher("blind"),
