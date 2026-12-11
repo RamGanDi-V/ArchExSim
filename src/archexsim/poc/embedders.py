@@ -260,8 +260,11 @@ class Dior(_PerCondition):
 
             proc = AutoProcessor.from_pretrained(self.model_id)
             proc.tokenizer.padding_side = "left"  # last position = last real token
+            # Turing (RTX 20xx, T4) has no native bf16: use fp16 there
+            bf16 = not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] >= 8
             model = AutoModelForImageTextToText.from_pretrained(
-                self.model_id, dtype=torch.bfloat16, device_map=_device()).eval()
+                self.model_id, dtype=torch.bfloat16 if bf16 else torch.float16,
+                device_map=_device()).eval()
             self._m = (model, proc)
         return self._m
 
@@ -281,6 +284,30 @@ class Dior(_PerCondition):
         with torch.no_grad():
             out = model(**inputs, output_hidden_states=True)
         return out.hidden_states[self.layer][:, -1, :].float().cpu().numpy()
+
+
+class DiorAttr(Dior):
+    """DIOR with the criterion split into attribute questions: one one-word DIOR query per
+    attribute (shape, size, number, position/arrangement, material/colour) of the feature named by
+    the condition; the per-attribute last-token states are normalised and concatenated, so the
+    similarity is the mean over attributes."""
+
+    ATTRS = ("shape", "size", "number", "position and arrangement", "material and colour")
+    attr_prompt = 'Describe this image in one word regarding the {a} of {c}: "'
+
+    def chat_text(self, proc, condition: str) -> str:  # condition = "<attr>\x00<criterion>"
+        a, c = condition.split("\x00", 1)
+        c = c.strip().rstrip(".") or "the whole building"
+        msgs = [{"role": "user", "content": [{"type": "image"},
+                                             {"type": "text", "text": self.attr_prompt.format(a=a, c=c)}]}]
+        return proc.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+
+    def _embed(self, imgs, texts):
+        parts = []
+        for a in self.ATTRS:
+            e = super()._embed(imgs, [f"{a}\x00{t}" for t in texts])
+            parts.append(e / np.linalg.norm(e, axis=1, keepdims=True).clip(1e-8))
+        return np.concatenate(parts, axis=1)
 
 
 INSTRUCTION = ("Represent this building facade photo with respect to the following design "
@@ -383,6 +410,8 @@ def build_methods(names: Iterable[str]) -> list[Method]:
                                     name="dior-phrase"),
         "dior-mid": lambda: Dior(layer=-8, name="dior-mid"),
         "dior-q3-2b": lambda: Dior(model_id="Qwen/Qwen3-VL-2B-Instruct", name="dior-q3-2b"),
+        "dior-q3-2b-attr": lambda: DiorAttr(model_id="Qwen/Qwen3-VL-2B-Instruct", name="dior-q3-2b-attr"),
+        "dior-attr": lambda: DiorAttr(name="dior-attr"),
         "dior-q3-2b-mid": lambda: Dior(model_id="Qwen/Qwen3-VL-2B-Instruct", layer=-8,
                                        name="dior-q3-2b-mid"),
         "qwen3vlemb": lambda: Qwen3VLEmb(), "qwen3vlemb-nocond": lambda: Qwen3VLEmb(False),

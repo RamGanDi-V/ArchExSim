@@ -361,6 +361,91 @@ def plan_all_conditions(specs, items, levels):
     return conds, pd.DataFrame(rows)
 
 
+NUISANCES = ("bright+", "bright-", "contrast-", "desaturate", "hue", "crop", "jpeg", "blur", "rotate")
+
+
+def nuisance(img, kind: str):
+    """Deterministic non-design change (case 1: the score should NOT move much)."""
+    from PIL import ImageEnhance, ImageFilter
+
+    im = img.convert("RGB")
+    w, h = im.size
+    if kind == "bright+":
+        return ImageEnhance.Brightness(im).enhance(1.2)
+    if kind == "bright-":
+        return ImageEnhance.Brightness(im).enhance(0.8)
+    if kind == "contrast-":
+        return ImageEnhance.Contrast(im).enhance(0.75)
+    if kind == "desaturate":
+        return ImageEnhance.Color(im).enhance(0.5)
+    if kind == "hue":
+        hsv = np.array(im.convert("HSV")).astype(np.int16)
+        hsv[..., 0] = (hsv[..., 0] + 10) % 256
+        from PIL import Image as _I
+
+        return _I.fromarray(hsv.astype(np.uint8), "HSV").convert("RGB")
+    if kind == "crop":
+        d = int(0.06 * min(w, h))
+        return im.crop((d, d, w - d, h - d)).resize((w, h))
+    if kind == "jpeg":
+        import io
+
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=30)
+        from PIL import Image as _I
+
+        return _I.open(io.BytesIO(b.getvalue())).convert("RGB")
+    if kind == "blur":
+        return im.filter(ImageFilter.GaussianBlur(1.5))
+    if kind == "rotate":
+        r = im.rotate(2.0, resample=3, expand=False)
+        d = int(0.04 * min(w, h))
+        return r.crop((d, d, w - d, h - d)).resize((w, h))
+    raise KeyError(kind)
+
+
+def invariance_rows(specs, items, images, conds, levels):
+    """Add nuisance images of every anchor and score rows (A vs N_j | c) for all its conditions."""
+    rows = []
+    anchors = sorted({i.anchor_id for i in items})
+    for an in anchors:
+        a = f"A:{an}"
+        for kind in NUISANCES:
+            images[f"N:{an}:{kind}"] = nuisance(images[a], kind)
+        for cid in [c for c in conds if c.startswith(an + "|") and c.split("|")[2] in levels]:
+            for kind in NUISANCES:
+                rows.append(dict(editor="nuisance", level=cid.split("|")[2], anchor_id=an,
+                                 cond_aspect=cid.split("|")[1], other=f"nuis:{kind}", a=a,
+                                 b=f"N:{an}:{kind}", cond=cid))
+    return pd.DataFrame(rows)
+
+
+def invariance_metrics(scores: pd.DataFrame) -> pd.DataFrame:
+    """Per method x level: target drop T = 1 - s(A, B_k | c_k) of each (QC-passed) edit vs the
+    nuisance drops N = 1 - s(A, N_j | c_k) of the same anchor and condition.
+    auc = P(T > N) (1 = every design edit moves its criterion more than every nuisance; 0.5 =
+    nuisance moves it as much); nuisance_ratio = median N / median T (lower is better)."""
+    out = []
+    s = scores.assign(dr=1 - scores.score)
+    for (m, lv), g in s.groupby(["method", "level"]):
+        nz = g[g.editor == "nuisance"]
+        tg = g[(g.editor != "nuisance") & (g.other == g.cond_aspect)]
+        if tg.empty or nz.empty:
+            continue
+        nmap = nz.groupby(["anchor_id", "cond_aspect"]).dr.apply(np.array).to_dict()
+        wins = []
+        for r in tg.itertuples():
+            n = nmap.get((r.anchor_id, r.cond_aspect))
+            if n is not None:
+                wins.append(float(((r.dr > n) + 0.5 * (r.dr == n)).mean()))
+        out.append(dict(method=m, level=lv, n_target=len(tg), auc=float(np.mean(wins)),
+                        median_target_drop=float(tg.dr.median()),
+                        median_nuisance_drop=float(nz.dr.median()),
+                        nuisance_ratio=float(nz.dr.median() / max(tg.dr.median(), 1e-9)),
+                        worst_nuisance=nz.groupby("other").dr.median().idxmax()))
+    return pd.DataFrame(out)
+
+
 def deltas(scores: pd.DataFrame) -> pd.DataFrame:
     """One row per (method, editor, level, anchor, condition j, edit k): delta = s(A,A0|c_j) - s(A,B_k|c_j)."""
     keys = ["method", "editor", "level", "anchor_id", "cond_aspect"]
@@ -419,7 +504,8 @@ def summarize_metrics(em: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd
 
 
 def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
-              include_unchecked: bool = False, qc_rule: str = "strict") -> None:
+              include_unchecked: bool = False, qc_rule: str = "strict",
+              invariance: bool = False, editors: list[str] | None = None) -> None:
     from .embedders import build_methods
     from .run import collect, score_all, write_env
 
@@ -435,11 +521,20 @@ def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
     qc.to_csv(out / "qc_table.csv", index=False)
     # the null edit is the drift baseline: keep it even when a judge flags drift (logged in qc_table)
     items = [i for i in items if (i.anchor_id, i.editor, i.aspect) in passed or i.aspect == "null"]
+    if editors:
+        items = [i for i in items if i.editor in editors]
     if not items:
         raise SystemExit("no edits passed QC")
     conds, todo = plan_all_conditions(specs, items, levels)
+    if invariance:
+        todo = pd.concat([todo, invariance_rows(specs, items, images, conds, levels)], ignore_index=True)
     scores = score_all(build_methods(methods.split(",")), images, conds, todo)
     scores.to_csv(out / "scores.csv", index=False)
+    if invariance:
+        inv = invariance_metrics(scores)
+        inv.to_csv(out / "invariance.csv", index=False)
+        print(inv.round(3).to_string(index=False))
+        scores = scores[scores.editor != "nuisance"]
     em = edit_metrics(deltas(scores))
     em.to_csv(out / "edit_metrics.csv", index=False)
     summ = summarize_metrics(em)
@@ -499,6 +594,8 @@ def main() -> None:
     ap.add_argument("--methods", default="clip+textgap,siglip2+textgap,dinov2,qwen3vlemb,teacher-route,teacher-blind")
     ap.add_argument("--levels", default="L0,L1,L2,L3")
     ap.add_argument("--qc-rule", default="strict", choices=["strict", "category"])
+    ap.add_argument("--invariance", action="store_true", help="score step: add nuisance images (case 1)")
+    ap.add_argument("--score-editors", default="", help="score step: only these editors")
     ap.add_argument("--include-unchecked", action="store_true")
     ap.add_argument("--redo-qc", action="store_true")
     a = ap.parse_args()
@@ -518,7 +615,8 @@ def main() -> None:
         else:
             if not a.out:
                 raise SystemExit("--out is required for score")
-            cmd_score(a.data_dir, a.out, a.methods, a.levels.split(","), a.include_unchecked, a.qc_rule)
+            cmd_score(a.data_dir, a.out, a.methods, a.levels.split(","), a.include_unchecked, a.qc_rule,
+                      a.invariance, [e for e in a.score_editors.split(",") if e])
 
 
 if __name__ == "__main__":

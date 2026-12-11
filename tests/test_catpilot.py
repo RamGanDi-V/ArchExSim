@@ -84,3 +84,20 @@ def test_teacher_ask_is_condition_specific(tmp_path):
     m.set_inputs(imgs, {"w": "the windows", "r": "the roof"})
     m.prepare({(i, c) for i in imgs for c in ("w", "r")})
     assert m.sim("a", "b", "r") == 1.0 and m.sim("a", "b", "w") < 0.5
+
+
+def test_nuisances_and_invariance_metric():
+    from PIL import Image
+
+    from archexsim.poc.catpilot import NUISANCES, invariance_metrics, nuisance
+
+    im = Image.new("RGB", (80, 60), (120, 90, 60))
+    for k in NUISANCES:
+        assert nuisance(im, k).size == im.size
+    rows = []
+    for k in ("openings:a", "openings:b"):
+        rows.append(dict(method="m", level="L2", editor="flux", anchor_id="x", cond_aspect=k, other=k, score=0.6))
+        for n in ("nuis:blur", "nuis:jpeg"):
+            rows.append(dict(method="m", level="L2", editor="nuisance", anchor_id="x", cond_aspect=k, other=n, score=0.95))
+    r = invariance_metrics(pd.DataFrame(rows)).iloc[0]
+    assert r.auc == 1.0 and r.nuisance_ratio < 0.2
