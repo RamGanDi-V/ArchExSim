@@ -321,6 +321,25 @@ def cmd_qc(data_dir: Path, judges: list[str], redo: bool = False) -> None:
         print(f"[qc] {it.anchor_id}/{it.aspect}/{it.editor}: {qc_verdict(qc, it.aspect)}")
 
 
+def category_verdict(qc: dict, aspect: str, max_severity: int = 1) -> str:
+    """Category-level accept rule for this pilot: every judge lists the edit's CATEGORY among the
+    changed aspects (the exact requested attribute change need not be perfect), image quality is
+    ok, and changes in other categories are at most minor. Null edits: as in qc_verdict."""
+    if aspect == "null":
+        return qc_verdict(qc, aspect, max_severity)
+    js = [j for j in (qc.get("judges") or {}).values() if isinstance(j, dict) and "error" not in j]
+    if not js:
+        return "unchecked"
+    cat = aspect.split(":")[0]
+    for j in js:
+        ch = set(j.get("changed_aspects") or [])
+        if not j.get("image_quality_ok", True) or cat not in ch:
+            return "fail"
+        if ch - {cat, "lighting", "viewpoint"} and int(j.get("other_changes_severity", 0) or 0) > max_severity:
+            return "fail"
+    return "pass"
+
+
 # ------------------------------------------------------------------ 5. scores + metrics
 def deltas(scores: pd.DataFrame) -> pd.DataFrame:
     """One row per (method, editor, level, anchor, condition j, edit k): delta = s(A,A0|c_j) - s(A,B_k|c_j)."""
@@ -380,13 +399,19 @@ def summarize_metrics(em: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd
 
 
 def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
-              include_unchecked: bool = False) -> None:
+              include_unchecked: bool = False, qc_rule: str = "strict") -> None:
     from .embedders import build_methods
     from .run import collect, plan, score_all, write_env
 
     out.mkdir(parents=True, exist_ok=True)
     write_env(out)
     specs, items, images, qc, passed = collect(data_dir, include_unchecked)
+    if qc_rule == "category":
+        recs = {r.pair_id: r for r in PairStore(data_dir).all()}
+        qc["verdict_strict"] = qc.verdict
+        qc["verdict"] = [category_verdict(recs[p].qc, a) for p, a in zip(qc.pair_id, qc.aspect)]
+        passed = {(r.anchor_id, r.editor, r.aspect) for r in qc.itertuples()
+                  if r.verdict == "pass" or (r.verdict == "unchecked" and include_unchecked)}
     qc.to_csv(out / "qc_table.csv", index=False)
     # the null edit is the drift baseline: keep it even when a judge flags drift (logged in qc_table)
     items = [i for i in items if (i.anchor_id, i.editor, i.aspect) in passed or i.aspect == "null"]
@@ -403,7 +428,7 @@ def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
         n=("edit", "size"), hit_across=("selectivity", _hit), hit_within=("within_selectivity", _hit),
         mean_target_rank=("target_rank", "mean")).reset_index()
     per_cat.to_csv(out / "per_category.csv", index=False)
-    write_report(out, data_dir, specs, qc, summ, per_cat, methods, levels)
+    write_report(out, data_dir, specs, qc, summ, per_cat, methods, f"{','.join(levels)}  |  qc rule: {qc_rule}")
 
 
 def write_report(out, data_dir, specs, qc, summ, per_cat, methods, levels) -> None:
@@ -421,7 +446,7 @@ def write_report(out, data_dir, specs, qc, summ, per_cat, methods, levels) -> No
     n_specs = sum(1 for s in specs.values() if s.aspect in CAT_ASPECTS)
     text = [
         "# Category pilot report", "",
-        f"methods: {methods}  |  levels: {','.join(levels)}  |  specs: {n_specs} (drafted by "
+        f"methods: {methods}  |  levels: {levels}  |  specs: {n_specs} (drafted by "
         f"{SPEC_MODEL}, not reviewed by a person)", "",
         "delta = s(A, A0 | c) - s(A, B | c), similarity drop against the editor's own null edit.",
         "- hit_across: edit of category k moves condition k more than the median of the other "
@@ -453,6 +478,7 @@ def main() -> None:
     ap.add_argument("--anchor-backend", default="auto", choices=["auto", "local", "openrouter"])
     ap.add_argument("--methods", default="clip+textgap,siglip2+textgap,dinov2,qwen3vlemb,teacher-route,teacher-blind")
     ap.add_argument("--levels", default="L0,L1,L2,L3")
+    ap.add_argument("--qc-rule", default="strict", choices=["strict", "category"])
     ap.add_argument("--include-unchecked", action="store_true")
     ap.add_argument("--redo-qc", action="store_true")
     a = ap.parse_args()
@@ -472,7 +498,7 @@ def main() -> None:
         else:
             if not a.out:
                 raise SystemExit("--out is required for score")
-            cmd_score(a.data_dir, a.out, a.methods, a.levels.split(","), a.include_unchecked)
+            cmd_score(a.data_dir, a.out, a.methods, a.levels.split(","), a.include_unchecked, a.qc_rule)
 
 
 if __name__ == "__main__":
