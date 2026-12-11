@@ -341,6 +341,26 @@ def category_verdict(qc: dict, aspect: str, max_severity: int = 1) -> str:
 
 
 # ------------------------------------------------------------------ 5. scores + metrics
+def plan_all_conditions(specs, items, levels):
+    """Like run.plan, but the conditions of an anchor come from ALL its feasible category specs,
+    not only from the edits that passed QC: an edit must be compared against every category."""
+    conds, rows, by = {}, [], {}
+    for it in items:
+        by.setdefault((it.anchor_id, it.editor), {})[it.aspect] = it.pair_id
+    for (anchor, editor), edits in by.items():
+        if "null" not in edits:
+            continue
+        ks = [k for k in CAT_ASPECTS if f"{anchor}__{k}" in specs and specs[f"{anchor}__{k}"].feasible]
+        for lv in levels:
+            for k in ks:
+                cid = f"{anchor}|{k}|{lv}"
+                conds[cid] = specs[f"{anchor}__{k}"].conditions[lv]
+                for other, pid in edits.items():
+                    rows.append(dict(editor=editor, level=lv, anchor_id=anchor, cond_aspect=k,
+                                     other=other, a=f"A:{anchor}", b=pid, cond=cid))
+    return conds, pd.DataFrame(rows)
+
+
 def deltas(scores: pd.DataFrame) -> pd.DataFrame:
     """One row per (method, editor, level, anchor, condition j, edit k): delta = s(A,A0|c_j) - s(A,B_k|c_j)."""
     keys = ["method", "editor", "level", "anchor_id", "cond_aspect"]
@@ -365,7 +385,7 @@ def edit_metrics(d: pd.DataFrame) -> pd.DataFrame:
         row = dict(method=m, editor=ed, level=lv, anchor_id=an, edit=k, category=cat,
                    target_delta=tgt, others_median=float(np.median(others)) if others else np.nan,
                    off_target_ratio=(float(np.mean(np.abs(others))) / abs(tgt)) if others and abs(tgt) > 1e-9 else np.nan)
-        row["selectivity"] = tgt - (row["others_median"] if others else 0.0)
+        row["selectivity"] = tgt - row["others_median"] if others else np.nan
         r = pd.Series(by).rank(ascending=False, method="average")
         row["target_rank"], row["n_conds"] = float(r[k]), len(by)
         if sib in by:  # same category, other attribute's condition
@@ -401,7 +421,7 @@ def summarize_metrics(em: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd
 def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
               include_unchecked: bool = False, qc_rule: str = "strict") -> None:
     from .embedders import build_methods
-    from .run import collect, plan, score_all, write_env
+    from .run import collect, score_all, write_env
 
     out.mkdir(parents=True, exist_ok=True)
     write_env(out)
@@ -417,7 +437,7 @@ def cmd_score(data_dir: Path, out: Path, methods: str, levels: list[str],
     items = [i for i in items if (i.anchor_id, i.editor, i.aspect) in passed or i.aspect == "null"]
     if not items:
         raise SystemExit("no edits passed QC")
-    conds, todo = plan(specs, items, levels)
+    conds, todo = plan_all_conditions(specs, items, levels)
     scores = score_all(build_methods(methods.split(",")), images, conds, todo)
     scores.to_csv(out / "scores.csv", index=False)
     em = edit_metrics(deltas(scores))
