@@ -12,6 +12,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 if (Test-Path $CaseDir) { $env:ARCHEXSIM_CASE_DIR = $CaseDir } else { Write-Host "Case folder not found: $CaseDir (tab 1 stays closed; records go to data\lab)" }
 if (Test-Path $RunnerDir) { $env:ARCHEXSIM_RUNNER_LOCAL = $RunnerDir } else { Write-Host "Runner folder not found: $RunnerDir (Colab button will say so)" }
 $env:PYTHONIOENCODING = "utf-8"
+$env:USE_HUB_KERNELS = "0"  # no Hub kernels (fail on Windows)
 if (-not (Test-Path .venv)) {
   uv venv --python 3.12 .venv
   if ($Cpu) { uv pip install --python .venv\Scripts\python.exe torch torchvision }
