@@ -425,6 +425,11 @@ def build_methods(names: Iterable[str]) -> list[Method]:
             mode, model = n[len("teacher-"):].split("@", 1)
             out.append(_teacher(mode, model))
             continue
+        if n.startswith("dior-adapt:"):  # vision-tower LoRA adapter at a gain (archexsim.adapt)
+            from ..adapt.dior_adapted import parse_name
+
+            out.append(parse_name(n))
+            continue
         if n not in table:
             raise KeyError(f"unknown method {n!r}; choose from {sorted(table)}")
         out.append(table[n]())
