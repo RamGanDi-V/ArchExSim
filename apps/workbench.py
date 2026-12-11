@@ -9,6 +9,8 @@ Tabs
                 -> QC and baseline scores -> accept / reject
   3. Compare  - two images + condition sentence -> scores (seed of the public demo)
   4. Pairs    - browse recorded pairs
+  5. 판례 what-if - edit a private case photo with several OpenRouter models at once, compare,
+                 mark each result, chain edits (apps/whatif_lab.py; local only, no --share)
 """
 
 from __future__ import annotations
@@ -247,6 +249,11 @@ def build() -> gr.Blocks:
             pid = gr.Textbox(label="pair_id to view")
             pview = gr.ImageSlider(type="pil")
             pjson = gr.Code(language="json")
+
+        with gr.Tab("5. 판례 what-if"):
+            from whatif_lab import build_tab  # apps/ is on sys.path when run as a script
+
+            build_tab()
 
         # wiring
         add_btn.click(add_anchor, [up, aid, lic, src, auth, ttl, bld], [add_msg, anchor_dd])
