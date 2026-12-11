@@ -51,6 +51,8 @@ METHODS: dict[str, tuple[str, str, bool]] = {
     "sscd": ("SSCD 복제 탐지 (조건 없음)", "GPU/CPU", False),
     "crop-dinov2": ("먼저 짚고 비교: Qwen3-VL-2B 박스 → DINOv2", "GPU ~5 GB", True),
     "mllm-score-q3-2b": ("MLLM 직접 점수 (1-7) · Qwen3-VL-2B", "GPU ~5 GB", True),
+    "read-yes-q3-2b": ("먼저 읽고 비교: Qwen3-VL-2B 특징 유무 (둘 다 있나)", "GPU ~5 GB / CPU 느림", True),
+    "read-siglip2": ("먼저 읽고 비교: SigLIP2 특징 유무 (둘 다 있나)", "GPU/CPU", True),
 }
 # methods not in archexsim.poc.embedders: key -> zero-argument factory
 FACTORIES: dict = {}
@@ -287,10 +289,13 @@ def default_factory(names):
 
 def _register_builtin() -> None:
     from .methods import SSCD, CropDino, MllmScore
+    from .readthen import ReadSigLIP2, ReadYesQwen
 
     FACTORIES["sscd"] = SSCD
     FACTORIES["crop-dinov2"] = CropDino
     FACTORIES["mllm-score-q3-2b"] = MllmScore
+    FACTORIES["read-yes-q3-2b"] = ReadYesQwen
+    FACTORIES["read-siglip2"] = ReadSigLIP2
     FACTORIES["fake"] = FakeMethod
 
 

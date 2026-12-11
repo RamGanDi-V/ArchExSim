@@ -189,3 +189,32 @@ def test_explain_box_and_record(lab, monkeypatch):
     assert r["mask_overlap_b"]["lift"] == pytest.approx(1.0)
     rec = json.loads((compare.lab_dir() / "explain_runs.jsonl").read_text().splitlines()[-1])
     assert rec["mode"] == "box" and (compare.lab_dir() / rec["heat_files"][0]).exists()
+
+
+def test_read_yes_grey_calibration_and_min():
+    from archexsim.lab.readthen import ReadYesQwen
+
+    grey = Image.new("RGB", (448, 448), (128, 128, 128))
+    # grey image gets +2 (yes-bias); photo a +2 (= no evidence), photo b +6
+    m = ReadYesQwen(logit=lambda img, q: 2.0 if img.tobytes() == grey.tobytes() else
+                    (2.0 if img.size == (64, 48) else 6.0))
+    m.set_inputs({"a": _img(1), "b": _img(2, size=(50, 40))}, {"c": "cantilever"})
+    m.prepare({("a", "c"), ("b", "c")})
+    assert m.p[("a", "cantilever")] == pytest.approx(0.5)
+    assert m.p[("b", "cantilever")] == pytest.approx(1 / (1 + np.exp(-4)))
+    assert m.sim("a", "b", "c") == m.sim("b", "a", "c") == pytest.approx(0.5)
+    assert "보정" in m.text[("b", "cantilever")]
+
+
+def test_read_siglip2_gap_to_neutral():
+    from archexsim.lab.readthen import ReadSigLIP2
+
+    iv = np.array([1.0, 0.0])
+    m = ReadSigLIP2(encode=lambda img, texts: (iv, np.array([[0.6, 0.8], [0.5, 0.866]]), 10.0))
+    m.set_inputs({"a": _img(1), "b": _img(2)}, {"c": "ribbon windows"})
+    m.prepare({("a", "c"), ("b", "c")})
+    assert m.sim("a", "b", "c") == pytest.approx(1 / (1 + np.exp(-10 * 0.1)))
+
+
+def test_read_methods_listed():
+    assert {"read-yes-q3-2b", "read-siglip2"} <= set(compare.METHODS) & set(compare.FACTORIES)

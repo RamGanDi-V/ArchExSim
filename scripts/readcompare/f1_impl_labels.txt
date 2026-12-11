@@ -1,0 +1,41 @@
+# F1 positives: implementation attributes, Claude-only, labelled by eye before any implementation scores were computed
+# base: G=glazed/transparent recessed base, P=pilotis/columns/open void, S=solid smaller or recessed base
+# upper: C=concrete/opaque masonry-like, G=glass, O=other cladding (metal, render, stone, brick, corten)
+# overhang: L=large cantilever with clear void beneath, S=slight setback/band
+84 P G L
+130 S C L
+243 P G L
+279 S C L
+283 G G L
+298 P O L
+302 P C L
+508 G O S
+655 G C L
+953 P O L
+1291 S C L
+1393 G O S
+1735 S O S
+1893 P C L
+1964 S O L
+2001 P O L
+2215 P O L
+2306 G C L
+2319 S G S
+2335 P G S
+2438 G G L
+2564 P C L
+2598 G O L
+2710 P C L
+2756 G O L
+2905 P G L
+3032 S C S
+3053 P C S
+3178 P G S
+3259 P G S
+3660 P O S
+3793 S C L
+3796 G C S
+4148 P O S
+4185 G C L
+4235 G O L
+4392 ? ? ?
