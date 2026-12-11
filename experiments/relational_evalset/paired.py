@@ -1,7 +1,7 @@
 import json, numpy as np, sys
 exec(open('/home/user/rfscripts/stage2_eval.py').read().split('rng=np.random')[0])
 rng=np.random.default_rng(1); out={}
-pairs=[('read','dinov2'),('read','dior'),('dior','dior0'),('dior','dinov2'),('dior','clipB32')]+[(a,b) for a in ['crop','mllm'] for b in ['dinov2','dior0']]
+pairs=[('mllm','read'),('read','dinov2'),('read','dior'),('dior','dior0'),('dior','dinov2'),('dior','clipB32')]+[(a,b) for a in ['crop','mllm'] for b in ['dinov2','dior0']]
 for f in FN:
     out[f]={}
     for a,b in pairs:
