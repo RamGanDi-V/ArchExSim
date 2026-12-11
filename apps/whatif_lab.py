@@ -285,8 +285,9 @@ def history():
         return []
 
 
-def build_tab() -> None:
-    """Add the lab's components to the current gr.Blocks context."""
+def build_tab() -> dict:
+    """Add the lab's components to the current gr.Blocks context. Returns the handles another tab
+    needs (the "send to compare" button, the original and the picked result, the criterion)."""
     cd = case_dir()
     gr.Markdown(
         "### 판례 what-if 편집 실험실\n"
@@ -343,6 +344,7 @@ def build_tab() -> None:
             with gr.Row():
                 save_btn = gr.Button("판정 저장", variant="primary")
                 chain_btn = gr.Button("이 결과를 다음 편집의 원본으로")
+            to_compare = gr.Button("원본(A)과 이 결과(B)를 비교 탭으로", variant="secondary")
             save_msg = gr.Markdown()
     with gr.Accordion("기록", open=False):
         hist_refresh = gr.Button("새로고침", size="sm")
@@ -363,6 +365,8 @@ def build_tab() -> None:
     run_load.click(load_run, run_dd,
                    [gallery, results_state, run_msg, canvas, base_state, base_info, parent_state, base_dd,
                     feature, condition, kind, instr])
+    return {"to_compare": to_compare, "base": base_state, "base_rel": base_dd, "sel": sel_state,
+            "condition": condition, "feature": feature}
 
 
 def main():
