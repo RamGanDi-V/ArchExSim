@@ -50,8 +50,11 @@ def _occluded(img: Image.Image, grid: int) -> list[tuple[tuple[int, int], Image.
     return out
 
 
-def occlusion(method, x: Image.Image, y: Image.Image, criterion: str, grid: int = 4) -> tuple[np.ndarray, float]:
-    """Heat over x: drop of sim(x, y | criterion) when each cell of x is blurred (clipped at 0)."""
+def occlusion(method, x: Image.Image, y: Image.Image, criterion: str, grid: int = 4,
+              signed: bool = False) -> tuple[np.ndarray, float]:
+    """Heat over x: drop of sim(x, y | criterion) when each cell of x is blurred. Positive = the cell
+    supports the similarity (shared part); negative = blurring it makes x closer to y (a part that
+    differs). Clipped at 0 unless ``signed``."""
     cid = compare.cond_id(criterion) if criterion else ""
     xid, yid = compare.image_id(x), compare.image_id(y)
     occ = [(rc, compare.image_id(im), im) for rc, im in _occluded(x.convert("RGB"), grid)]
@@ -64,7 +67,7 @@ def occlusion(method, x: Image.Image, y: Image.Image, criterion: str, grid: int 
     heat = np.zeros((grid, grid), dtype=np.float32)
     for (r, c), i, _ in occ:
         heat[r, c] = base - method.sim(i, yid, use)
-    return np.clip(heat, 0, None), float(base)
+    return (heat if signed else np.clip(heat, 0, None)), float(base)
 
 
 # ---------------------------------------------------------------- DIOR (LVLM) attention
@@ -184,7 +187,7 @@ def mask_overlap(heat: np.ndarray, mask: Image.Image) -> dict:
 
 def explain(lab: compare.Lab, a: Image.Image, b: Image.Image, criterion: str, method_key: str, mode: str,
             grid: int = 4, mask_b: Image.Image | None = None, sources: dict | None = None,
-            layers: str = "late", query: str = "last", contrast: bool = False) -> dict:
+            layers: str = "late", query: str = "last", contrast: bool = False, occ_sign: str = "similar") -> dict:
     """Maps over A and B for one criterion. Returns the record (also appended to explain_runs.jsonl)
     with ``heat_a``/``heat_b`` arrays and the overlay images under ``overlay_a``/``overlay_b``."""
     t0 = time.time()
@@ -192,8 +195,11 @@ def explain(lab: compare.Lab, a: Image.Image, b: Image.Image, criterion: str, me
     base = None
     if mode == "occlusion":
         m = lab.method(method_key)
-        ha, base = occlusion(m, a, b, criterion, grid)
-        hb, _ = occlusion(m, b, a, criterion, grid)
+        ha, base = occlusion(m, a, b, criterion, grid, signed=True)
+        hb, _ = occlusion(m, b, a, criterion, grid, signed=True)
+        sgn = 1 if occ_sign == "similar" else -1
+        ha, hb = np.clip(sgn * ha, 0, None), np.clip(sgn * hb, 0, None)
+        info = "닮게 만드는 부분" if sgn == 1 else "다르게 만드는 부분"
     elif mode == "attention":
         if not method_key.startswith("dior"):
             raise ValueError("attention maps are for DIOR methods only")
@@ -216,6 +222,7 @@ def explain(lab: compare.Lab, a: Image.Image, b: Image.Image, criterion: str, me
     np.save(hd / f"{rid}_B.npy", hb)
     rec = {"run_id": rid, "created": compare.now(), "kind": "explain", "mode": mode, "method": method_key,
            "criterion": criterion, "grid": grid if mode == "occlusion" else None,
+           "occlusion_sign": occ_sign if mode == "occlusion" else None,
            "attention": {"layers": layers, "query": query, "contrast": contrast} if mode == "attention" else None,
            "a": {"id": compare.store_image(a), **(sources or {}).get("A", {})},
            "b": {"id": compare.store_image(b), **(sources or {}).get("B", {})},
@@ -229,7 +236,7 @@ def explain(lab: compare.Lab, a: Image.Image, b: Image.Image, criterion: str, me
 
 
 CAVEAT = ("**읽는 법** · 밝은 곳 = 이 방법이 이 기준 문장으로 A와 B를 비교할 때 기대는 곳 (개념 시연 단계예요).\n"
-          "- *가려 보기*: 그 칸을 흐리게 했을 때 점수가 얼마나 떨어지는지. 점수의 실제 근거에 가장 가깝지만 칸 단위로 거칠고, "
+          "- *가려 보기*: 그 칸을 흐리게 했을 때 점수가 얼마나 바뀌는지. '닮게 만드는 부분'은 흐리면 점수가 떨어지는 칸, '다르게 만드는 부분'은 흐리면 점수가 오르는 칸이에요. 점수의 실제 근거에 가장 가깝지만 칸 단위로 거칠고, "
           "흐림 자체도 변화라서 잡음이 섞여요.\n"
           "- *DIOR attention*: 모델이 문장을 읽은 뒤 어디를 '보는지'. 점수의 원인과 다를 수 있어요.\n"
           "- *박스*: 먼저 짚고 비교 기준선이 자른 영역.\n"

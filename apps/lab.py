@@ -145,7 +145,7 @@ def from_whatif(base, base_rel, sel, condition, feature):
             gr.Tabs(selected="compare"))
 
 
-def run_explain(a, b, crit_choice, mode, method, layers, query, contrast, grid, mask_up, src_a, src_b,
+def run_explain(a, b, crit_choice, mode, method, layers, query, contrast, grid, occ_sign, mask_up, src_a, src_b,
                 progress=gr.Progress()):
     a, b = _pil(a), _pil(b)
     if a is None or b is None:
@@ -162,7 +162,7 @@ def run_explain(a, b, crit_choice, mode, method, layers, query, contrast, grid, 
     progress(0.1, desc=explain.MODES[mode])
     try:
         r = explain.explain(LAB, a, b, crit_choice, method, mode, int(grid), mask,
-                            {"A": src_a or {}, "B": src_b or {}}, layers, query, bool(contrast))
+                            {"A": src_a or {}, "B": src_b or {}}, layers, query, bool(contrast), occ_sign)
     except Exception as e:  # noqa: BLE001
         raise gr.Error(f"{type(e).__name__}: {e}"[:400]) from e
     lines = [f"**{r['run_id']}** · {explain.MODES[mode]} · `{r['method']}` · {r['seconds']}s"]
@@ -259,6 +259,8 @@ def build() -> gr.Blocks:
                         hl_query = gr.Radio([(v, k) for k, v in explain.QUERIES.items()], value="last", label="질의 토큰")
                         hl_contrast = gr.Checkbox(True, label=f"중립 문장(\"{explain.NEUTRAL}\") 대비 더해진 attention만")
                         hl_grid = gr.Slider(2, 8, value=4, step=1, label="가려 보기 격자")
+                        hl_sign = gr.Radio([("닮게 만드는 부분", "similar"), ("다르게 만드는 부분", "different")],
+                                           value="similar", label="가려 보기: 무엇을 표시")
                     with gr.Row():
                         hl_go = gr.Button("하이라이트", variant="primary", scale=3)
                         hl_mask = gr.Image(type="pil", label="편집 영역 마스크 (선택, 흰색 = 편집)", height=120, scale=1)
@@ -282,7 +284,7 @@ def build() -> gr.Blocks:
         methods.input(maybe_rerun, [auto, *ins], outs)
         to_colab.click(send_colab, [*ins, runner], msg)
         crit.change(crit_options, crit, hl_crit)
-        hl_in = [img_a, img_b, hl_crit, hl_mode, hl_method, hl_layers, hl_query, hl_contrast, hl_grid, hl_mask,
+        hl_in = [img_a, img_b, hl_crit, hl_mode, hl_method, hl_layers, hl_query, hl_contrast, hl_grid, hl_sign, hl_mask,
                  src_a, src_b]
         hl_go.click(run_explain, hl_in, [hl_a, hl_b, hl_msg])
         for c in (hl_layers, hl_query, hl_contrast, hl_crit):  # cached forward passes: switching is instant

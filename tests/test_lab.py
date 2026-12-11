@@ -189,3 +189,22 @@ def test_explain_box_and_record(lab, monkeypatch):
     assert r["mask_overlap_b"]["lift"] == pytest.approx(1.0)
     rec = json.loads((compare.lab_dir() / "explain_runs.jsonl").read_text().splitlines()[-1])
     assert rec["mode"] == "box" and (compare.lab_dir() / rec["heat_files"][0]).exists()
+
+
+def test_occlusion_signed_shows_differing_cell():
+    from archexsim.lab import explain
+
+    class Pix(Method):
+        uses_condition = True
+
+        def prepare(self, needed):
+            pass
+
+        def sim(self, a, b, cond):
+            return 1 - np.abs(np.asarray(self.images[a], float) - np.asarray(self.images[b], float)).mean() / 255
+
+    a = Image.new("RGB", (64, 64), (100, 100, 100))
+    b = a.copy()
+    b.paste((250, 0, 0), (0, 0, 32, 32))  # top-left differs
+    heat, _ = explain.occlusion(Pix(), b, a, "x", grid=2, signed=True)
+    assert heat[0, 0] < 0 and np.argmin(heat) == 0
