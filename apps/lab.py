@@ -29,7 +29,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # apps/ on the path for whatif_lab
 
 from archexsim.config import get_settings  # noqa: E402,F401  (loads .env)
-from archexsim.lab import colab, compare  # noqa: E402
+from archexsim.lab import colab, compare, explain  # noqa: E402
 
 LAB = compare.Lab(keep_loaded=bool(os.environ.get("ARCHEXSIM_LAB_KEEP_LOADED")))
 RUNNERS = ["runner", "runner_l4"]
@@ -139,8 +139,47 @@ def from_whatif(base, base_rel, sel, condition, feature):
     b = Image.open(wl_dir() / sel["path"]).convert("RGB")
     crit = condition or feature or ""
     return (base, b, crit, {"from": "case", "path": base_rel},
-            {"from": "whatif", "result_id": sel["result_id"], "model": sel.get("model")},
+            {"from": "whatif", "result_id": sel["result_id"], "model": sel.get("model"),
+             "mask": f"runs/{sel['run_id']}/mask.png" if (wl_dir() / "runs" / sel.get("run_id", "-") / "mask.png").exists()
+             else None},
             gr.Tabs(selected="compare"))
+
+
+def run_explain(a, b, crit_choice, mode, method, layers, query, contrast, grid, mask_up, src_a, src_b,
+                progress=gr.Progress()):
+    a, b = _pil(a), _pil(b)
+    if a is None or b is None:
+        raise gr.Error("이미지 A와 B를 넣어 주세요.")
+    if not crit_choice:
+        raise gr.Error("하이라이트할 기준 문장을 고르세요.")
+    mask = _pil(mask_up)
+    if mask is None and src_b and src_b.get("mask"):
+        from whatif_lab import lab_dir as wl_dir  # noqa: PLC0415
+
+        mask = Image.open(wl_dir() / src_b["mask"])
+    if mode == "attention" and not method.startswith("dior"):
+        method = "dior-q3-2b"
+    progress(0.1, desc=explain.MODES[mode])
+    try:
+        r = explain.explain(LAB, a, b, crit_choice, method, mode, int(grid), mask,
+                            {"A": src_a or {}, "B": src_b or {}}, layers, query, bool(contrast))
+    except Exception as e:  # noqa: BLE001
+        raise gr.Error(f"{type(e).__name__}: {e}"[:400]) from e
+    lines = [f"**{r['run_id']}** · {explain.MODES[mode]} · `{r['method']}` · {r['seconds']}s"]
+    if r.get("info"):
+        lines.append(r["info"])
+    if r.get("score") is not None:
+        lines.append(f"sim(A, B | 문장) = {r['score']:.4f}")
+    mo = r.get("mask_overlap_b")
+    if mo:
+        lines.append(f"편집 영역(마스크) 겹침, B: 지도 질량의 {mo['share_in_mask']:.0%}가 마스크 안 "
+                     f"(마스크 면적 {mo['mask_area']:.0%}, lift {mo['lift']}; 1보다 크면 편집 부위를 가리킴)")
+    return r["overlay_a"], r["overlay_b"], "\n\n".join(lines)
+
+
+def crit_options(text):
+    cs = compare.parse_criteria(text)
+    return gr.update(choices=cs, value=cs[0] if cs else None)
 
 
 def pick_case(rel):
@@ -208,6 +247,26 @@ def build() -> gr.Blocks:
                                       label="참조 중 B 순위 (1 = B가 A와 가장 가까움)")
                 with gr.Accordion("근거 (teacher 서술, 박스)", open=False):
                     evidence = gr.Markdown()
+                with gr.Accordion("어디가 비슷한가: 하이라이트", open=True):
+                    with gr.Row():
+                        hl_crit = gr.Dropdown([], label="기준 문장", scale=3)
+                        hl_mode = gr.Radio([(v, k) for k, v in explain.MODES.items()], value="attention",
+                                           label="방식", scale=3)
+                        hl_method = gr.Dropdown([k for k, v in compare.METHODS.items() if v[2] or k in ("dinov2", "sscd")],
+                                                value="dior-q3-2b", label="방법 (가려 보기용; attention은 DIOR)", scale=2)
+                    with gr.Row():
+                        hl_layers = gr.Radio([(v, k) for k, v in explain.LAYERS.items()], value="mid", label="층")
+                        hl_query = gr.Radio([(v, k) for k, v in explain.QUERIES.items()], value="last", label="질의 토큰")
+                        hl_contrast = gr.Checkbox(True, label=f"중립 문장(\"{explain.NEUTRAL}\") 대비 더해진 attention만")
+                        hl_grid = gr.Slider(2, 8, value=4, step=1, label="가려 보기 격자")
+                    with gr.Row():
+                        hl_go = gr.Button("하이라이트", variant="primary", scale=3)
+                        hl_mask = gr.Image(type="pil", label="편집 영역 마스크 (선택, 흰색 = 편집)", height=120, scale=1)
+                    with gr.Row():
+                        hl_a = gr.Image(type="pil", label="A 하이라이트", interactive=False)
+                        hl_b = gr.Image(type="pil", label="B 하이라이트", interactive=False)
+                    hl_msg = gr.Markdown()
+                    gr.Markdown(explain.CAVEAT)
             with gr.Tab("3. 실험 기록", id="runs"):
                 with gr.Row():
                     collect_btn = gr.Button("Colab 결과 가져오기", scale=1)
@@ -222,6 +281,13 @@ def build() -> gr.Blocks:
         go.click(run_compare, ins, outs)
         methods.input(maybe_rerun, [auto, *ins], outs)
         to_colab.click(send_colab, [*ins, runner], msg)
+        crit.change(crit_options, crit, hl_crit)
+        hl_in = [img_a, img_b, hl_crit, hl_mode, hl_method, hl_layers, hl_query, hl_contrast, hl_grid, hl_mask,
+                 src_a, src_b]
+        hl_go.click(run_explain, hl_in, [hl_a, hl_b, hl_msg])
+        for c in (hl_layers, hl_query, hl_contrast, hl_crit):  # cached forward passes: switching is instant
+            c.input(lambda *x: run_explain(*x) if x[0] is not None and x[1] is not None and x[2] else
+                    (gr.skip(), gr.skip(), gr.skip()), hl_in, [hl_a, hl_b, hl_msg])
         swap.click(lambda a, b, sa, sb: (b, a, sb, sa), [img_a, img_b, src_a, src_b], [img_a, img_b, src_a, src_b])
         collect_btn.click(collect_colab, None, [collect_msg, runs, run_dd])
         refresh.click(lambda: (gr.update(value=compare.runs_table(compare.read_runs())),

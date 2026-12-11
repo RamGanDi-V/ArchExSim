@@ -137,3 +137,55 @@ def test_mllm_score_both_orders():
     m.set_inputs({"a": _img(1), "b": _img(2)}, {"c": "mass"})
     assert m.sim("a", "b", "c") == pytest.approx(((7 + 4) / 2 - 1) / 6)
     assert m.sim("b", "a", "c") == m.sim("a", "b", "c")
+
+
+def test_occlusion_points_at_changed_cell(lab):
+    from archexsim.lab import explain
+
+    class Pix(Method):
+        """sim = 1 - mean abs pixel difference in the bottom-left quarter only."""
+        uses_condition = True
+
+        def prepare(self, needed):
+            pass
+
+        def sim(self, a, b, cond):
+            xa = np.asarray(self.images[a], dtype=float)
+            xb = np.asarray(self.images[b], dtype=float)
+            h, w = xa.shape[:2]
+            return 1 - np.abs(xa[h // 2:, : w // 2] - xb[h // 2:, : w // 2]).mean() / 255
+
+    a = _img(1, (64, 64))
+    heat, base = explain.occlusion(Pix(), a, a.copy(), "x", grid=2)
+    assert base == pytest.approx(1.0)
+    assert heat[1, 0] > 0 and heat[0, 0] == heat[0, 1] == heat[1, 1] == 0
+
+
+def test_attention_map_layers_contrast_and_overlap():
+    from archexsim.lab import explain
+
+    n_layers, gh, gw = 6, 2, 3
+    last = np.ones((n_layers, gh * gw))
+    last[:, 0] = 5  # criterion prompt looks at cell 0
+    raw = {"last": last, "text": last, "grid": (1, gh, gw)}
+    neutral = {"last": np.ones((n_layers, gh * gw)), "text": np.ones((n_layers, gh * gw)), "grid": (1, gh, gw)}
+    m = explain.attention_map(raw, "mid", "last", neutral)
+    assert m.shape == (gh, gw) and m[0, 0] > 0 and m.ravel()[1:].max() == 0
+    mask = Image.new("L", (30, 20), 0)
+    mask.paste(255, (0, 0, 10, 10))  # cell (0, 0)
+    mo = explain.mask_overlap(m, mask)
+    assert mo["share_in_mask"] == pytest.approx(1.0) and mo["lift"] > 5
+    ov = explain.overlay(_img(1, (30, 20)), m)
+    assert ov.size == (30, 20)
+
+
+def test_explain_box_and_record(lab, monkeypatch):
+    from archexsim.lab import explain
+    from archexsim.lab.methods import CropDino
+
+    lab.factory = lambda names: [CropDino(locate=lambda img, c: "[0, 0, 500, 1000]", dino=Whole())]
+    r = explain.explain(lab, _img(1), _img(2), "left half", "fake", "box", mask_b=Image.new("L", (64, 48), 255))
+    assert r["heat_a"][:, :50].min() == 1 and r["heat_a"][:, 50:].max() == 0
+    assert r["mask_overlap_b"]["lift"] == pytest.approx(1.0)
+    rec = json.loads((compare.lab_dir() / "explain_runs.jsonl").read_text().splitlines()[-1])
+    assert rec["mode"] == "box" and (compare.lab_dir() / rec["heat_files"][0]).exists()
