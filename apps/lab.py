@@ -255,7 +255,7 @@ def build() -> gr.Blocks:
                         hl_method = gr.Dropdown([k for k, v in compare.METHODS.items() if v[2] or k in ("dinov2", "sscd")],
                                                 value="dior-q3-2b", label="방법 (가려 보기용; attention은 DIOR)", scale=2)
                     with gr.Row():
-                        hl_layers = gr.Radio([(v, k) for k, v in explain.LAYERS.items()], value="mid", label="층")
+                        hl_layers = gr.Radio([(v, k) for k, v in explain.LAYERS.items()], value="late", label="층 (점검 결과 뒤쪽이 가장 정확)")
                         hl_query = gr.Radio([(v, k) for k, v in explain.QUERIES.items()], value="last", label="질의 토큰")
                         hl_contrast = gr.Checkbox(True, label=f"중립 문장(\"{explain.NEUTRAL}\") 대비 더해진 attention만")
                         hl_grid = gr.Slider(2, 8, value=4, step=1, label="가려 보기 격자")

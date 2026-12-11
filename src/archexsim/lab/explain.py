@@ -7,6 +7,10 @@
 |             | the embedding) over the image tokens, mean of heads and last layers    |                       |
 | box         | the Qwen3-VL box the localize-then-compare baseline cropped            | one generation        |
 
+Default (late layers, last token, contrast vs the neutral prompt) chosen by
+``scripts/exp_highlight_pointing.py``: on 41 CC0 photos with OWLv2 door/window boxes it gave the
+highest median lift (door 14.2, windows 3.8; centre prior 1.5 / 2.2); contrast mattered most.
+
 Caveats shown in the UI: attention is not the score's cause (attention maps can disagree with
 what the embedding depends on); occlusion is closer to the score but coarse and the blurred patch
 is itself a change; features spread over the whole building (proportion, rhythm, mass relations)
